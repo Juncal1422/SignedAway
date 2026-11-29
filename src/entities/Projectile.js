@@ -9,7 +9,11 @@ export class Projectile {
     this.kind = options.kind ?? 'bolt';
     this.angleRadians = options.angle ?? 0;
     this.speed = options.speed ?? 0;
-    this.damage = options.damage;
+    this.spell = options.spell;
+    this.target = options.target;
+    this.delay = options.delay ?? 0;
+    this.swings = 0;
+    this.damage = options.damage * (this.spell?.damageScale ?? 1);
     this.baseDamage = options.damage;
     this.affinity = this.hostile ? {} : (this.owner?.build?.affinity ?? {});
     this.damage *= this.affinity.damageScale ?? 1;
@@ -32,6 +36,8 @@ export class Projectile {
       .setDepth(this.hostile ? 8 : 10)
       .setScale(this.hostile ? 0.285 : 0.35);
     this.sprite.setRotation(this.angleRadians);
+    if (this.kind === 'clone') this.sprite.setTexture(this.owner.art, this.owner.facing*60).setRotation(0).setAlpha(0.64);
+    if (scene.canTint && this.owner?.build?.hybridId && !this.hostile) this.sprite.setTint(this.color);
     if (scene.canTint && this.hostile) this.sprite.setTint(0xffb0ac);
     if (this.hostile && this.owner?.signFrame !== undefined) {
       this.sigil = scene.add.image(options.x, options.y, 'zodiac', this.owner.signFrame)
@@ -43,7 +49,7 @@ export class Projectile {
     if (scene.canTint) this.glow.setTint(this.color);
     if (this.radius > 0) {
       this.zone = scene.add.graphics().setDepth(4);
-      if (['pool', 'area', 'cone', 'shield', 'sweep', 'ripple'].includes(this.kind)) this.sprite.setVisible(false);
+      if (!this.isMobile) this.sprite.setVisible(false);
     }
   }
 
@@ -70,111 +76,126 @@ export class Projectile {
   update(delta) {
     this.age += delta;
     if (this.age >= this.lifetime) {
+      if (this.spell?.explosion && this.isMobile) this.explode(this.spell.explosion);
       this.destroy();
       return;
     }
-    if (this.isMobile) this.move(delta);
-    if (!this.active) return;
-    if (this.kind === 'orbit') {
-      const angle = this.angleRadians + this.age * 0.009;
-      this.sprite.setPosition(this.owner.x + Math.cos(angle) * 27, this.owner.y + Math.sin(angle) * 27);
-    } else if (this.kind === 'shield' || this.kind === 'cone') {
-      this.sprite.setPosition(this.owner.x, this.owner.y);
+    if (this.isMobile) {
+      const steps = Math.ceil(this.speed * delta / 5000) || 1;
+      for (let step = 0; step < steps && this.active; step++) {
+        this.move(delta / steps);
+        if (this.active) this.checkHits();
+      }
     }
+    if (!this.active) return;
+    if (this.kind === 'blaze') this.sprite.setPosition(this.owner.x, this.owner.y);
+    if (this.kind === 'clone') this.updateClone(delta);
+    if (!this.active) return;
     this.sigil?.setPosition(this.x, this.y);
     this.glow.setPosition(this.x, this.y);
-
-    const pose = Math.floor(this.age / 34) % 8;
-    this.sprite.setFrame(this.frame * 8 + pose);
-    if (this.kind === 'orbit') this.sprite.setRotation(this.age * 0.009);
+    const pose = Math.floor(this.age / 30) % 8;
+    if (this.kind !== 'clone') this.sprite.setFrame(this.frame * 8 + pose);
     if (this.wake) this.drawWake(pose);
-    if (this.kind === 'ripple') this.currentRadius = this.radius * this.age / this.lifetime;
     if (this.zone) this.drawZone();
-    if (this.kind === 'summon') {
-      // Un guardián busca y dispara en intervalos independientes de su vida.
-      if (this.age >= (this.nextShot ?? 0)) {
-        this.nextShot = this.age + 330;
-        this.fireSummon();
-      }
-      return;
-    }
+    if (!this.isMobile && !['blaze', 'clone'].includes(this.kind)) this.checkHits();
+  }
 
-    const targets = this.hostile ? [this.scene.player] : this.scene.enemies;
+  checkHits() {
+    const targets = this.target ? [this.target] : this.hostile ? [this.scene.player] : this.scene.enemies;
     for (const target of targets) {
-      if (!this.active || !target.alive) continue;
-      if (!this.canHit(target)) continue;
-      const bonus = this.affinity.chaos && this.scene.random() < this.affinity.chaos ? 1.5 : 1;
-      if (!target.takeDamage(this.damage * bonus)) continue;
-      this.hitTimes.set(target, this.age);
-      this.scene.spark(target.x, target.y, this.color);
-      if (this.affinity.burn) target.applyBurn(this.damage * this.affinity.burn);
-      if (target.alive && this.affinity.poison) target.applyPoison(this.damage * this.affinity.poison);
-      if (target.alive && this.affinity.pull) target.pullToward(this.owner, this.affinity.pull);
-      if (this.affinity.slow) target.applySlow(this.affinity.slow);
-      if (this.affinity.chain) this.scene.chainDamage(target, this.damage * this.affinity.chain, 1, this.color);
-      if (this.kind === 'trap') {
-        this.scene.addProjectile({
-          x: this.x, y: this.y, kind: 'area', damage: this.baseDamage * 0.65,
-          lifetime: 180, radius: this.currentRadius * 1.12, color: this.color, frame: this.frame,
-          owner: this.owner, secondary: true,
-        });
+      if (!this.active || !target.alive || !this.canHit(target)) continue;
+      if (this.spell?.explosion && this.isMobile) {
+        this.explode(this.spell.explosion);
         this.destroy();
-      } else if (this.isMobile && this.remainingPierce-- <= 0 && this.kind !== 'returning') {
-        this.destroy();
+        return;
       }
+      if (!this.hit(target)) continue;
+      this.hitTimes.set(target, this.age);
+      if (this.isMobile && this.remainingPierce-- <= 0) this.destroy();
     }
   }
 
-  move(delta) {
-    if (this.kind === 'returning' && this.age > this.lifetime * 0.48) {
-      if (!this.returning) this.hitTimes.clear();
-      this.returning = true;
-      this.angleRadians = Math.atan2(this.owner.y - this.y, this.owner.x - this.x);
-      if (Math.hypot(this.owner.x - this.x, this.owner.y - this.y) < 10) {
-        this.destroy();
-        return;
-      }
+  hit(target) {
+    const bonus = this.affinity.chaos && this.scene.random() < this.affinity.chaos ? 1.5 : 1;
+    if (!target.takeDamage(this.damage * bonus)) return false;
+    this.scene.spark(target.x, target.y, this.color);
+    if (this.hostile) return true;
+    const spell = this.spell;
+    if (this.affinity.burn && target.alive) target.applyBurn(this.damage * this.affinity.burn);
+    if (this.affinity.poison && target.alive) target.applyPoison(this.damage * this.affinity.poison, 4, 500);
+    if (this.affinity.pull && target.alive) target.pullToward(this.owner, this.affinity.pull);
+    if (this.affinity.slow && target.alive) target.applySlow(this.affinity.slow);
+    if (spell?.slow && target.alive) target.applySlow(spell.slow, spell.slowTime);
+    if (spell?.stun && target.alive) target.stunRemaining = Math.max(spell.stun, target.stunRemaining ?? 0);
+    if (spell?.push && target.alive) target.push(this.angleRadians, spell.push);
+    if (this.affinity.chain) this.scene.chainDamage(target, this.damage * this.affinity.chain, 1, this.color);
+    if (spell?.splash || spell?.afterglow || spell?.echo) {
+      const radius = spell.splash ?? (spell.afterglow ? 11 : 8);
+      const x = target.x, y = target.y;
+      this.scene.addProjectile({ owner: this.owner, x, y, radius, damage: this.baseDamage * 0.28,
+        kind: 'impact', lifetime: 165, color: this.color, frame: this.frame, delay: spell.echo ? 130 : spell.afterglow ? 65 : 0 });
     }
+    return true;
+  }
+
+  explode(radius) {
+    this.scene.addProjectile({
+      owner: this.owner, x: this.x, y: this.y, kind: 'impact', damage: this.baseDamage,
+      radius, lifetime: 200, color: this.color, frame: this.frame, spell: this.spell,
+    });
+  }
+
+  updateClone(delta) {
+    const enemy = this.target;
+    if (!enemy.alive) {
+      this.destroy();
+      return;
+    }
+    const angle = Math.atan2(enemy.y - this.y, enemy.x - this.x);
+    const gap = Math.hypot(enemy.x - this.x, enemy.y - this.y);
+    const facing = (Math.round(angle / (Math.PI / 4)) + 8) % 8;
+    if (gap > 15) {
+      const distance = Math.min(gap-13, delta*0.6);
+      this.sprite.setPosition(this.x + Math.cos(angle)*distance, this.y + Math.sin(angle)*distance);
+      this.sprite.setFrame(facing*60 + 10 + Math.floor(this.age/32)%16);
+      return;
+    }
+    this.sprite.setFrame(facing*60 + 50 + Math.min(9, Math.floor((this.age-(this.lastSwing ?? this.age))/12)));
+    if (this.age < (this.nextSwing ?? 0)) return;
+    this.lastSwing = this.age;
+    this.nextSwing = this.age+120;
+    this.angleRadians = angle;
+    this.hit(enemy);
+    if (++this.swings === 3) this.lifetime = Math.min(this.age+90,this.lifetime);
+  }
+
+  move(delta) {
     const distance = this.speed * delta / 1000;
     const x = this.x + Math.cos(this.angleRadians) * distance;
     const y = this.y + Math.sin(this.angleRadians) * distance;
-    if (this.scene.blocked(x, y, 2)) {
-      if (this.kind === 'returning' && !this.returning) {
-        this.age = this.lifetime * 0.49;
-        return;
-      }
-      if (this.bounces-- <= 0) {
-        this.destroy();
-        return;
-      }
+    if (!this.scene.blocked(x, y, 2)) this.sprite.setPosition(x, y);
+    else if (this.bounces-- <= 0) {
+      if (this.spell?.explosion) this.explode(this.spell.explosion);
+      this.destroy();
+    } else {
       const hitX = this.scene.blocked(x, this.y, 2);
       const hitY = this.scene.blocked(this.x, y, 2);
       if (hitX || !hitY) this.angleRadians = Math.PI - this.angleRadians;
       if (hitY || !hitX) this.angleRadians = -this.angleRadians;
-    } else {
-      this.sprite.setPosition(x, y);
+      this.sprite.setRotation(this.angleRadians);
     }
-    this.sprite.setRotation(this.angleRadians);
   }
 
   canHit(target) {
-    const dx = target.x - this.x;
-    const dy = target.y - this.y;
-    if (Math.hypot(dx, dy) > (this.currentRadius || 5) + target.radius) return false;
-    if (this.kind === 'ripple' && Math.hypot(dx, dy) < this.currentRadius - 5 - target.radius) return false;
-    if (this.kind === 'sweep') {
-      const angle = Math.atan2(dy, dx) - this.sweepAngle();
-      if (Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) > 0.27 + target.radius / Math.max(8, Math.hypot(dx, dy))) return false;
-    }
-    if (this.kind === 'cone') {
-      const difference = Math.atan2(Math.sin(Math.atan2(dy, dx) - this.angleRadians), Math.cos(Math.atan2(dy, dx) - this.angleRadians));
-      if (Math.abs(difference) > this.spreadRadians / 2) return false;
+    if (this.age < this.delay) return false;
+    const dx = target.x - this.x, dy = target.y - this.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance > (this.radius || 5) + target.radius) return false;
+    if (this.spreadRadians < Math.PI*2) {
+      const angle = Math.atan2(dy, dx) - this.angleRadians;
+      if (Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) > this.spreadRadians/2 + Math.atan2(target.radius, distance)) return false;
     }
     return !this.hitTimes.has(target) || this.age - this.hitTimes.get(target) >= this.hitInterval;
-  }
-
-  sweepAngle() {
-    return this.angleRadians + (this.age / this.lifetime - 0.5) * this.spreadRadians;
   }
 
   drawZone() {
@@ -191,31 +212,38 @@ export class Projectile {
         this.zone.lineBetween(this.x + (offset - extent) * diagonal, this.y + (offset + extent) * diagonal,
           this.x + (offset + extent) * diagonal, this.y + (offset - extent) * diagonal);
       }
-    } else if (this.kind === 'sweep') {
-      const angle = this.sweepAngle();
-      this.zone.lineStyle(2, this.color, 0.7).lineBetween(this.x, this.y, this.x + Math.cos(angle) * radius, this.y + Math.sin(angle) * radius);
-      this.zone.lineStyle(3, 0xffedbc, 0.9).beginPath().arc(this.x, this.y, radius - 2, angle - 0.25, angle).strokePath();
-    } else if (this.kind === 'ripple') {
-      this.zone.lineStyle(3, this.color, 0.8).strokeCircle(this.x, this.y, radius);
-      this.zone.lineStyle(1, 0xe4fcff, 0.9).strokeCircle(this.x, this.y, Math.max(0, radius - 3));
-    } else if (this.kind === 'cone') {
-      this.zone.fillStyle(this.color, 0.16);
-      this.zone.slice(this.x, this.y, radius, this.angleRadians - this.spreadRadians / 2, this.angleRadians + this.spreadRadians / 2);
-      this.zone.fillPath();
-    } else if (this.kind !== 'orbit') {
-      this.zone.fillStyle(this.color, 0.13).fillCircle(this.x, this.y, radius);
-      this.zone.lineStyle(1, this.color, 0.55).strokeCircle(this.x, this.y, radius);
+    } else {
+      const progress = Math.min(1, this.age / this.lifetime);
+      const alpha = 1-progress*0.85;
+      const reach = radius * (0.45 + 0.55 * Math.min(1, progress*2.4));
+      if (this.kind === 'spear' || this.kind === 'claw') {
+        const rays = this.kind === 'spear' ? [0] : [-0.4,0.4];
+        for (const offset of rays) {
+          const a = this.angleRadians + offset*(1-progress);
+          const x = this.x+Math.cos(a)*reach, y = this.y+Math.sin(a)*reach;
+          this.zone.lineStyle(4,this.color,alpha).lineBetween(this.x,this.y,x,y);
+          this.zone.lineStyle(1,0xffedd6,alpha).lineBetween(this.x,this.y,x,y);
+          this.zone.lineStyle(1.5,this.color,alpha).beginPath().arc(this.x,this.y,Math.max(1,reach-3),a-0.19,a+0.19).strokePath();
+        }
+      } else {
+        const cracks = this.kind === 'quake', flames = this.kind === 'blaze' || this.kind === 'burst';
+        for (let i=0;i<9;i++) {
+          const a = i*Math.PI*2/9 + (cracks ? 0 : this.age/430);
+          const c = Math.cos(a), s = Math.sin(a);
+          const r = reach * (0.78+0.22*Math.sin(i*8.3+this.age/120));
+          const x = this.x + c*r, y = this.y+s*r;
+          if (cracks) {
+            this.zone.lineStyle(2,this.color,alpha).beginPath().moveTo(this.x+c*5,this.y+s*5)
+              .lineTo(this.x+c*r*0.48-s*3,this.y+s*r*0.48+c*3).lineTo(x,y).strokePath();
+          } else if (flames) {
+            this.zone.fillStyle(this.color,alpha).fillTriangle(x-s*3,y+c*3,x+s*3,y-c*3,x+c*5,y+s*5-4);
+            this.zone.fillStyle(0xffebba,alpha).fillCircle(x,y,1.2);
+          } else {
+            this.zone.lineStyle(1.5,this.color,alpha).lineBetween(x-c*5,y-s*5,x,y);
+          }
+        }
+      }
     }
-  }
-
-  fireSummon() {
-    const enemy = this.scene.enemies.find((target) => target.alive && Math.hypot(target.x - this.x, target.y - this.y) < 140);
-    if (!enemy) return;
-    this.scene.addProjectile({
-      x: this.x, y: this.y, owner: this.owner,
-      angle: Math.atan2(enemy.y - this.y, enemy.x - this.x), damage: this.baseDamage,
-      speed: 250, lifetime: 620, color: this.color, frame: this.frame,
-    });
   }
 
   destroy() {

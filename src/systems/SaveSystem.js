@@ -2,7 +2,7 @@ import { STARTER_SIGN_IDS, ZODIAC_BY_ID } from '../data/zodiacData.js';
 import { ALL_ELEMENTS, POWER_BY_ID } from '../data/elementalPowers.js';
 
 const storageKey = 'signed-away.progress';
-const version = 3;
+const version = 4;
 
 function initialProgress() {
   return { version, unlockedSigns: [...STARTER_SIGN_IDS], unlockedZones: [], lineage: [], history: [], pendingAncestor: null };
@@ -53,18 +53,21 @@ export class SaveSystem {
     if (!raw) return;
     try {
       const saved = JSON.parse(raw);
-      if (![1, 2, version].includes(saved?.version)) return;
+      if (![1, 2, 3, version].includes(saved?.version)) return;
       const signs = Array.isArray(saved.unlockedSigns) ? saved.unlockedSigns.filter(isSign) : [];
       const zones = Array.isArray(saved.unlockedZones) ? saved.unlockedZones.filter((id) => Object.hasOwn(POWER_BY_ID, id)) : [];
       const lineage = Array.isArray(saved.lineage) ? saved.lineage.filter(validEntry).map(normalizeEntry) : [];
+      const history = Array.isArray(saved.history) ? saved.history.filter(s => Array.isArray(s?.runs))
+        .map(s => ({ ...s, runs: s.runs.filter(validEntry).map(normalizeEntry) })) : [];
+      const lastLoss = lineage.findLastIndex(run => run.outcome !== "victory" || run.floors < 4);
+      if (lastLoss >= 0) history.push({ date: lineage[lastLoss].date, runs: lineage.splice(0, lastLoss + 1) });
       this.progress = {
         version,
         unlockedSigns: [...new Set([...STARTER_SIGN_IDS, ...signs])],
         unlockedZones: [...new Set(zones)],
         lineage,
-        history: Array.isArray(saved.history) ? saved.history.filter((saga) => Array.isArray(saga?.runs))
-          .map((saga) => ({ ...saga, runs: saga.runs.filter(validEntry).map(normalizeEntry) })) : [],
-        pendingAncestor: isSign(saved.pendingAncestor) ? saved.pendingAncestor : null,
+        history,
+        pendingAncestor: lineage.at(-1)?.signId ?? null,
       };
     } catch {
       // Si se dañó el JSON se conservan los valores iniciales. La siguiente
@@ -99,14 +102,19 @@ export class SaveSystem {
   }
 
   completeRun({ build, outcome, floors, bosses = [] }) {
-    const { signId, parentSignId, aspectId, hybridId, element, powers, basicSignId, spell } = build;
+    const { signId, parentSignId, aspectId, hybridId, element, powers, basicSignId, fusionSignId, spell } = build;
     const entry = normalizeEntry({
-      signId, parentSignId, aspectId, hybridId, element, powers, basicSignId,
+      signId, parentSignId, aspectId, hybridId, element, powers, basicSignId, fusionSignId,
       power: spell.name, outcome, floors, bosses, date: new Date().toISOString(),
     });
     if (!validEntry(entry)) throw new RangeError('Invalid lineage entry');
     this.progress.lineage.push(entry);
-    this.progress.pendingAncestor = signId;
+    if (outcome === 'victory' && floors === 4) this.progress.pendingAncestor = signId;
+    else {
+      this.progress.history.push({ date: entry.date, runs: this.progress.lineage });
+      this.progress.lineage = [];
+      this.progress.pendingAncestor = null;
+    }
     this.write();
   }
 

@@ -114,8 +114,12 @@ atlas('sprites/player.png', 60, 8, (p, frame, facing) => {
   const swing = walk ? Math.sin(phase) : 0;
   const recoil = hurt ? -2.3 * Math.sin((frame-43)*Math.PI/7) : 0;
   const thrust = dash ? 3.2*Math.sin((frame-35)*Math.PI/9) : recoil;
+  const lean = dash ? 6.4 : walk ? 3.2 : 0;
   const cx = 16 + dx*thrust, cy = 14 + dy*thrust*0.65 + (walk ? -Math.abs(Math.cos(phase)) : 0.35*Math.sin(phase));
-  const point = (side,forward,height) => [cx - side*dy + forward*dx, cy + (side*dx + forward*dy)*0.55 + height];
+  const point = (side,forward,height) => {
+    const tilt = Math.max(0,(12-height)/22)*lean;
+    return [cx - side*dy + (forward+tilt)*dx, cy + (side*dx + (forward+tilt)*dy)*0.55 + height];
+  };
   const poly = (points,color) => p.poly(points.map(args => point(...args)),color,ink);
   const cloth=0xc47c6a, dark=0x71495b, light=0xf2c3a0;
   const sides = dx >= 0 ? [-1,1] : [1,-1];
@@ -135,7 +139,8 @@ atlas('sprites/player.png', 60, 8, (p, frame, facing) => {
     p.line(...point(0,-2,0),...point(1,-wind-1,7),light,0.5);
   };
   if (dy>=0) cape();
-  p.oval(cx,cy+1,3.5+Math.abs(dy),5.2,cloth,ink);
+  const [bodyX,bodyY] = point(0,0,1);
+  p.oval(bodyX,bodyY,3.5+Math.abs(dy),5.2,cloth,ink);
   p.line(...point(-3,1.2,3),...point(3,1.2,3),0x685347,1.2);
   const progress = slash ? (frame-50)/9 : cast ? (frame-26)/9 : 0;
   for(const side of sides) {
@@ -150,16 +155,17 @@ atlas('sprites/player.png', 60, 8, (p, frame, facing) => {
     if(lead && cast) p.oval(hand[0]+dx*2,hand[1]+dy*2,1+Math.sin(progress*Math.PI)*1.6,1.6,light,pale);
   }
   if(dy<0) cape();
-  p.oval(cx,cy-6,4.8,5.2,dark,ink);
-  p.poly([[cx-4,cy-7],[cx-2,cy-10],[cx+1,cy-10.6],[cx+3.6,cy-8.4],[cx,cy-8.9]],cloth);
+  const [hx,hy] = point(0,0,-6);
+  p.oval(hx,hy,4.8,5.2,dark,ink);
+  p.poly([[hx-4,(hy+6)-7],[hx-2,(hy+6)-10],[hx+1,(hy+6)-10.6],[hx+3.6,(hy+6)-8.4],[hx,(hy+6)-8.9]],cloth);
   if(dy>=-0.1) {
-    const fx=cx+dx*2.5, fy=cy-5+dy;
+    const fx=hx+dx*2.5, fy=(hy+6)-5+dy;
     p.oval(fx,fy,2.1+Math.abs(dy)*1.4,2.2,skin,ink);
     p.line(fx-1.3,fy-0.7,fx+1.3,fy-0.7,ink,0.6);
     p.dot(fx+dx,fy-0.4,pale);
   } else {
-    p.line(cx+dx,cy-9,cx+dx*2-1,cy-4,cloth,0.7);
-    p.line(cx+dx*2-1,cy-4,cx,cy-2,light,0.5);
+    p.line(hx+dx,(hy+6)-9,hx+dx*2-1,(hy+6)-4,cloth,0.7);
+    p.line(hx+dx*2-1,(hy+6)-4,hx,(hy+6)-2,light,0.5);
   }
   p.line(...point(-3,0,-1),...point(2,0,-0.3),light,1);
 });
@@ -281,7 +287,7 @@ function shard(p, x, y, radius, color, highlight, skew = 0) {
   p.line(x - radius + 1, y, x + radius - 1, y, highlight);
 }
 
-const spells = ['ember', 'shield', 'razor', 'wave', 'flare', 'totem', 'boomerang', 'needle', 'meteor', 'trap', 'ring', 'orb'];
+const spells = ['ember', 'shield', 'razor', 'flare', 'flare', 'stonewave', 'bomb', 'needle', 'meteor', 'trap', 'windwave', 'frost'];
 atlas('sprites/projectiles.png', 8, 40, (p, phase, index) => {
   const boss = index >= 28;
   const hostile = index < 16;
@@ -338,6 +344,29 @@ atlas('sprites/projectiles.png', 8, 40, (p, phase, index) => {
       break;
     case 'flare':
       p.poly([[4,23],[15,17],[21,8],[26,6],[23,13],[16,20]],color,high);
+      break;
+    case 'stonewave':
+      for (let i=0;i<4;i++) {
+        const x = 6+i*5, y = 17+Math.sin(i+phase/2)*3;
+        p.poly([[x-3,y+4],[x-1,y-3],[x+2,y-4],[x+4,y],[x+2,y+4]],i%2?color:low);
+        p.line(x-1,y-2,x+2,y-3,high);
+      }
+      break;
+    case 'windwave':
+      for (let i=0;i<3;i++) {
+        const y=10+i*5;
+        p.poly([[3+i*3,y],[21+i,y+drift],[29-i,y+2],[20+i,y+3]],i===1?high:color);
+      }
+      break;
+    case 'bomb':
+      p.oval(19,16,6,6,low,color);
+      p.oval(21,14,2.8,2.4,color,high);
+      p.line(8,17+drift,13,17,high);
+      break;
+    case 'frost':
+      shard(p,19,16,9,color,high,3);
+      p.poly([[14,16],[19,11],[24,16],[19,20]],high);
+      for(let i=0;i<4;i++) p.dot(4+2*i,12+((phase+i*3)%9),color);
       break;
     case 'totem':
       p.poly([[10, 22], [12, 16], [12, 10], [17, 7], [21, 11], [23, 23], [18, 25]], low, ink);

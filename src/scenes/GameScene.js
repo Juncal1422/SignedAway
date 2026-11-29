@@ -3,7 +3,6 @@ import Phaser from 'phaser';
 import { primaryElement, POWER_BY_ID } from '../data/elementalPowers.js';
 import { ZODIAC_SIGNS } from '../data/zodiacData.js';
 import { HYBRID_BOSS_SIGNS } from '../data/enemiesData.js';
-import { unlockFloorReward } from '../systems/GeneticSystem.js';
 import { saveSystem } from '../systems/SaveSystem.js';
 import {
   createRoomRenderer, generateFloor, isBlocked, oppositeDoor, ROOM_CENTER, ROOM_DOORS, ROOM_LEFT, ROOM_RIGHT, ROOM_TOP, ROOM_BOTTOM, terrainAt, lavaPhase,
@@ -72,7 +71,8 @@ export class GameScene extends Phaser.Scene {
     const door = ROOM_DOORS[entryDoor];
     this.player.setPosition(door?.entryX ?? ROOM_CENTER.x, door?.entryY ?? ROOM_CENTER.y);
     this.player.dashRemaining = 0;
-    this.player.charge = 0;
+    this.player.attackMotion = null;
+    this.player.blazeRemaining = 0;
     this.roomView.light(this.elapsed, this.player);
     this.doorCooldown = this.elapsed + 235;
     this.player.roomShield = 0;
@@ -248,7 +248,7 @@ export class GameScene extends Phaser.Scene {
     if (this.boss) {
       for (const enemy of this.enemies) enemy.destroy();
       this.enemies.length = 0;
-      const unlocked = unlockFloorReward(saveSystem, this.floor.element, this.boss.signId);
+      const unlocked = saveSystem.unlockSign(this.boss.signId) ? this.boss.signId : null;
       this.floorsCleared++;
       const final = this.floorsCleared === this.route.length;
       this.player.heal(Math.ceil(this.player.stats.maxHealth * 0.23));

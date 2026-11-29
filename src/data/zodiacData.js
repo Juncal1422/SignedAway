@@ -14,62 +14,62 @@ export const ZODIAC_SIGNS = [
   {
     id: 'aries', name: 'Aries', element: 'fire', modality: 'cardinal',
     stats: { maxHealth: 100, moveSpeed: 134, dashCooldown: 720 },
-    spell: { name: 'Brasa', kind: 'bolt', damage: 16, cooldown: 240, speed: 355, range: 184 },
+    spell: { name: 'Llamas', kind: 'blaze', damage: 31, cooldown: 1100, duration: 1000 },
   },
   {
     id: 'taurus', name: 'Tauro', element: 'earth', modality: 'fixed',
     stats: { maxHealth: 127, moveSpeed: 110, dashCooldown: 900 },
-    spell: { name: 'Baluarte', kind: 'shield', damage: 22, cooldown: 1150, range: 42, radius: 32, duration: 440 },
+    spell: { name: 'Grieta', kind: 'quake', damage: 30, cooldown: 800, radius: 42, stun: 500 },
   },
   {
     id: 'gemini', name: 'Géminis', element: 'air', modality: 'mutable',
     stats: { maxHealth: 84, moveSpeed: 153, dashCooldown: 650 },
-    spell: { name: 'Cuchillas', kind: 'split', damage: 10, cooldown: 335, speed: 320, range: 192, count: 2, spreadDegrees: 20 },
+    spell: { name: 'Clon', kind: 'clone', damage: 10, cooldown: 750, range: 140 },
   },
   {
     id: 'cancer', name: 'Cáncer', element: 'water', modality: 'cardinal',
     stats: { maxHealth: 113, moveSpeed: 122, dashCooldown: 800 },
-    spell: { name: 'Marea', kind: 'ripple', damage: 24, cooldown: 690, range: 56, radius: 52 },
+    spell: { name: 'Tenaza', kind: 'claw', damage: 25, cooldown: 440, radius: 28, spread: 105 },
   },
   {
     id: 'leo', name: 'Leo', element: 'fire', modality: 'fixed',
     stats: { maxHealth: 106, moveSpeed: 126, dashCooldown: 740 },
-    spell: { name: 'Corona', kind: 'sweep', damage: 35, cooldown: 770, range: 82, spreadDegrees: 145 },
+    spell: { name: 'Explosión', kind: 'burst', damage: 34, cooldown: 550, radius: 22, range: 24 },
   },
   {
     id: 'virgo', name: 'Virgo', element: 'earth', modality: 'mutable',
     stats: { maxHealth: 97, moveSpeed: 128, dashCooldown: 780 },
-    spell: { name: 'Guardián', kind: 'summon', damage: 10, cooldown: 2050, range: 120, duration: 2500 },
+    spell: { name: 'Onda', kind: 'stonewave', damage: 26, cooldown: 570, speed: 170, pierce: Infinity },
   },
   {
     id: 'libra', name: 'Libra', element: 'air', modality: 'cardinal',
     stats: { maxHealth: 90, moveSpeed: 144, dashCooldown: 640 },
-    spell: { name: 'Filo', kind: 'returning', damage: 18, cooldown: 510, speed: 285, range: 146 },
+    spell: { name: 'Estallido', kind: 'explosive', damage: 15, cooldown: 475, speed: 280, range: 160, explosion: 26 },
   },
   {
     id: 'scorpio', name: 'Escorpio', element: 'water', modality: 'fixed',
     stats: { maxHealth: 103, moveSpeed: 125, dashCooldown: 780 },
-    spell: { name: 'Aguja', kind: 'piercing', damage: 19, cooldown: 450, speed: 268, range: 225, pierce: 2 },
+    spell: { name: 'Estocada', kind: 'spear', damage: 30, cooldown: 520, radius: 69, spread: 20 },
   },
   {
     id: 'sagittarius', name: 'Sagitario', element: 'fire', modality: 'mutable',
     stats: { maxHealth: 87, moveSpeed: 146, dashCooldown: 690 },
-    spell: { name: 'Cometa', kind: 'charged', damage: 44, cooldown: 820, speed: 420, range: 245, chargeTime: 420 },
+    spell: { name: 'Cometa', kind: 'firebolt', damage: 25, cooldown: 410, speed: 360 },
   },
   {
     id: 'capricorn', name: 'Capricornio', element: 'earth', modality: 'cardinal',
     stats: { maxHealth: 118, moveSpeed: 118, dashCooldown: 830 },
-    spell: { name: 'Falla', kind: 'trap', damage: 32, cooldown: 890, range: 83, radius: 26, duration: 4000 },
+    spell: { name: 'Embestida', kind: 'lunge', damage: 24, cooldown: 1160, push: 17, stun: 1000 },
   },
   {
     id: 'aquarius', name: 'Acuario', element: 'air', modality: 'fixed',
     stats: { maxHealth: 94, moveSpeed: 137, dashCooldown: 710 },
-    spell: { name: 'Órbita', kind: 'orbit', damage: 13, cooldown: 930, range: 41, radius: 37, duration: 900 },
+    spell: { name: 'Ráfaga', kind: 'windwave', damage: 13, cooldown: 300, speed: 420, pierce: Infinity, push: 12 },
   },
   {
     id: 'pisces', name: 'Piscis', element: 'water', modality: 'mutable',
     stats: { maxHealth: 93, moveSpeed: 140, dashCooldown: 750 },
-    spell: { name: 'Espejo', kind: 'ricochet', damage: 15, cooldown: 520, speed: 266, range: 175, bounces: 2 },
+    spell: { name: 'Escarcha', kind: 'frostbolt', damage: 14, cooldown: 310, speed: 310, slow: 0.63, slowTime: 2000 },
   },
 ];
 
@@ -79,16 +79,16 @@ export const STARTER_SIGN_IDS = ZODIAC_SIGNS.filter((sign) => sign.modality === 
 
 // Descripciones compartidas por el selector, el HUD y el grimorio.
 export const SPELL_DESCRIPTIONS = {
-  bolt: 'Dispara una brasa veloz en línea recta.',
-  shield: 'Levanta un baluarte que bloquea golpes y daña cerca.',
-  split: 'Lanza dos filos separados que pueden golpear a la vez.',
-  ripple: 'Una cresta circular se expande desde tus pies. Solo golpea al pasar.',
-  sweep: 'Una hoja solar recorre un arco frontal de izquierda a derecha.',
-  summon: 'Coloca un guardián que dispara a enemigos cercanos.',
-  returning: 'El filo vuelve a ti y puede volver a golpear.',
-  piercing: 'Una aguja larga atraviesa varios enemigos.',
-  charged: 'Mantén el ataque pulsado para cargar un cometa.',
-  trap: 'Coloca una falla que estalla al pisarla un enemigo.',
-  orbit: 'Dos filos giran alrededor del personaje.',
-  ricochet: 'Lanza un orbe que rebota al chocar con un muro.',
+  blaze: 'Llamas durante 1 s. El dash daña a los enemigos que atraviesas.',
+  burst: 'Explosión de fuego a corta distancia frente a ti.',
+  firebolt: 'Proyectil recto hasta un muro. Golpea al primer enemigo.',
+  quake: 'Agrieta el suelo alrededor de ti. Aturde durante 0,5 s.',
+  stonewave: 'Onda lenta que atraviesa enemigos hasta un muro.',
+  lunge: 'Avanza medio dash. Daña, empuja y aturde durante 1 s.',
+  clone: 'Envía un clon al enemigo más cercano para dar tres golpes rápidos.',
+  explosive: 'Proyectil que estalla con daño reducido en área. Libra siempre fusiona al heredar.',
+  windwave: 'Onda rápida de daño reducido que atraviesa y empuja hasta un muro.',
+  claw: 'Corte frontal de tenaza a corta distancia.',
+  spear: 'Estocada frontal larga que perfora a los enemigos en línea.',
+  frostbolt: 'Proyectil recto de daño reducido. Ralentiza 2 s al primer enemigo.',
 };

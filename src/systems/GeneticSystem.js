@@ -1,72 +1,89 @@
-import { ELEMENTS, ZODIAC_BY_ID, ZODIAC_SIGNS } from '../data/zodiacData.js';
-import { predictInheritance, rollInheritance } from '../data/astrologyTable.js';
+import { ELEMENTS, SPELL_DESCRIPTIONS, ZODIAC_BY_ID } from '../data/zodiacData.js';
+import { COMPATIBILITY_TABLE } from '../data/astrologyTable.js';
+import { ALL_ELEMENTS, HYBRID_ELEMENTS, POWER_BY_ID, primaryElement } from '../data/elementalPowers.js';
 
-import { ALL_ELEMENTS, compositeAffinity, POWER_BY_ID, primaryElement } from '../data/elementalPowers.js';
+export const affinityColor = element => ALL_ELEMENTS[element].color;
 
-export function affinityColor(element) {
-  return ALL_ELEMENTS[element].color;
+// El signo entrante modifica la forma. El elemento determina el efecto.
+const signatures = {
+  aries: { afterglow: true, description: 'Deja una estela al impactar.' },
+  taurus: { stun: 500, description: 'Aturde durante 0,5 s.' },
+  gemini: { echo: true, description: 'Repite el impacto con un eco.' },
+  cancer: { splash: 13, description: 'Salpica alrededor del impacto.' },
+  leo: { splash: 18, description: 'Explota alrededor del impacto.' },
+  virgo: { extraPierce: 1, description: 'Atraviesa un objetivo extra o prolonga el impacto.' },
+  libra: { splash: 15, description: 'Estalla alrededor del impacto. Libra garantiza la fusión.' },
+  scorpio: { push: 8, description: 'Desplaza al objetivo.' },
+  sagittarius: { damageScale: 1.15, description: 'Inflige un 15% más de daño directo.' },
+  capricorn: { recoil: true, description: 'Retrocedes medio dash al atacar a distancia.' },
+  aquarius: { push: 14, description: 'Empuja al objetivo.' },
+  pisces: { slow: 0.72, slowTime: 2000, description: 'Ralentiza al objetivo durante 2 s.' },
+};
+
+function fuse(ancestor, next, recipe) {
+  const id = ancestor.basicSignId ?? ancestor.signId;
+  const spell = { ...ZODIAC_BY_ID[id].spell };
+  const { description, ...signature } = signatures[next.id];
+  Object.assign(spell, signature);
+  if (recipe?.id === 'poison') {
+    delete spell.slow;
+    delete spell.slowTime;
+  }
+  if (spell.recoil && spell.speed) spell.range = Math.min(spell.range ?? Infinity, 150);
+  else if (spell.recoil) {
+    delete spell.recoil;
+    spell.push = Math.max(spell.push ?? 0, 17);
+  }
+  const style = SPELL_DESCRIPTIONS[spell.kind];
+  const pattern = spell.recoil ? 'Proyectil de alcance medio. Retrocedes medio dash.' :
+    recipe?.id === 'poison' && spell.kind === 'frostbolt' ? 'Proyectil recto de daño reducido hasta un muro.' : style;
+  const trait = next.id === 'capricorn' ? (spell.recoil ? '' : 'Empuja al impactar.') : description;
+  spell.description = [pattern, trait, recipe?.description ?? 'Vendaval empuja al impactar.'].filter(Boolean).join(' ');
+  spell.name = recipe?.name ?? 'Vendaval';
+  if (!recipe) spell.push = Math.max(spell.push ?? 0, 10);
+  return { spell, element: recipe?.id ?? next.element, basicSignId: id,
+    hybridId: recipe?.id ?? null, fusionSignId: next.id };
 }
 
-// El signo elegido aporta seis puntos. Cada expedición anterior añade fuerza
-// según los pisos superados y la distancia generacional dentro de esta saga.
 export function inheritanceOptions(signId, lineage = []) {
-  const weights = new Map([[signId, 6]]);
-  lineage.forEach((entry, index) => {
-    const age = lineage.length - 1 - index;
-    const strength = (3 + Math.min(4, entry.floors)) / (1 + age);
-    weights.set(entry.signId, (weights.get(entry.signId) ?? 0) + strength);
-  });
-  const total = [...weights.values()].reduce((sum, weight) => sum + weight, 0);
+  const next = ZODIAC_BY_ID[signId];
+  const fresh = { spell: { ...next.spell }, element: next.element, basicSignId: next.id, hybridId: null };
   const ancestor = lineage.at(-1);
-  return [...weights.entries()].map(([id, weight]) => {
-    const partner = id === signId ? ancestor?.signId : id;
-    const prediction = partner ? predictInheritance(partner, signId, ancestor.powers) : null;
-    const chance = weight / total;
-    const fusionChance = prediction?.hybrid ? 0.5 + 0.5 * chance : 0;
-    return { sign: ZODIAC_BY_ID[id], partner, prediction, chance, fusionChance };
-  }).sort((a, b) => b.chance - a.chance);
+  if (!ancestor) return [{ ...fresh, label: 'Ataque inicial', chance: 100 }];
+  const previousSign = ZODIAC_BY_ID[ancestor.signId];
+  const old = ancestor.fusionSignId ? fuse(ancestor, ZODIAC_BY_ID[ancestor.fusionSignId], POWER_BY_ID[ancestor.hybridId]) :
+    { ...fresh, spell: { ...ZODIAC_BY_ID[ancestor.basicSignId ?? ancestor.signId].spell },
+      basicSignId: ancestor.basicSignId ?? ancestor.signId, element: ZODIAC_BY_ID[ancestor.basicSignId ?? ancestor.signId].element };
+  const recipe = [old.element, previousSign.element]
+    .map(element => HYBRID_ELEMENTS[[element, next.element].sort().join('+')]).find(Boolean);
+  const libra = next.id === 'libra' || previousSign.id === 'libra';
+  const aspect = COMPATIBILITY_TABLE[previousSign.id][signId];
+  const fusion = libra ? 100 : recipe ? aspect.fusionChance : 0;
+  const keep = Math.ceil((100-fusion)/2);
+  return [
+    { ...old, label: 'Conservar', chance: keep },
+    { ...fresh, label: 'Cambiar', chance: 100-fusion-keep },
+    { ...(fusion ? fuse(ancestor,next,recipe) : {}), label: 'Fusionar', chance: fusion },
+  ];
 }
 
 export function createDescendant({ signId, lineage = [], random = Math.random }) {
+  let ticket = random() * 100;
   const options = inheritanceOptions(signId, lineage);
-  let ticket = random();
-  const donor = options.find(({ chance }) => (ticket -= chance) < 0) ?? options.at(-1);
-  const selected = ZODIAC_BY_ID[signId];
-  const known = lineage.at(-1)?.powers ?? [];
-  const applyVariation = value => Math.max(1, Math.round(value * (0.90 + random() * 0.20)));
-  const inherited = donor.partner ? rollInheritance(donor.partner, signId, random, known, donor.sign.id) : {
-    signId, aspectId: null, elements: [selected.element], hybridId: null,
-    stats: Object.fromEntries(Object.entries(selected.stats).map(([key, value]) => [key, applyVariation(value)])),
-    spell: { ...selected.spell, damage: applyVariation(selected.spell.damage), cooldown: applyVariation(selected.spell.cooldown) },
-  };
-  if (inherited.hybridId && random() >= donor.fusionChance) inherited.hybridId = null;
-  const powers = inherited.hybridId ? [...known, inherited.hybridId] : [...known];
-  const affinity = compositeAffinity(powers);
-  inherited.spell.cooldown = Math.max(80, Math.round(inherited.spell.cooldown * (affinity.cooldownScale ?? 1)));
+  const result = options.find(option => (ticket -= option.chance) < 0) ?? options.filter(option => option.chance).at(-1);
+  const { spell, basicSignId, element, hybridId, fusionSignId } = result;
+  const affinity = POWER_BY_ID[hybridId]?.effect ?? {};
   return {
-    ...inherited, parentSignId: lineage.at(-1)?.signId ?? null, powers, affinity,
-    basicSignId: donor.sign.id, attackElement: donor.sign.element,
-    element: inherited.hybridId ?? powers.at(-1) ?? selected.element,
+    signId, parentSignId: lineage.at(-1)?.signId ?? null, basicSignId, element, hybridId, fusionSignId,
+    spell: { ...spell, cooldown: Math.round(spell.cooldown * (affinity.cooldownScale ?? 1)) },
+    powers: hybridId ? [hybridId] : [], affinity, stats: { ...ZODIAC_BY_ID[signId].stats },
   };
 }
 
-// Vencer un piso desbloquea primero su signo si está cerrado. Si ya lo estaba,
-// abre otro signo del mismo elemento. Así repetir un jefe también da progreso.
-export function unlockFloorReward(saveSystem, element, bossSignId) {
-  const candidates = [
-    ZODIAC_BY_ID[bossSignId],
-    ...ZODIAC_SIGNS.filter((sign) => sign.element === primaryElement(element)),
-  ];
-  return candidates.find((sign) => saveSystem.unlockSign(sign.id))?.id ?? null;
-}
-
-// La afinidad más reciente puede alterar su bioma de origen. El número de
-// pisos y el orden de los cuatro biomas se mantienen en todas las generaciones.
 export function buildFloorRoute(signId, affinity) {
   const elements = Object.keys(ELEMENTS);
-  const startIndex = elements.indexOf(ZODIAC_BY_ID[signId].element);
-  const route = [...elements.slice(startIndex), ...elements.slice(0, startIndex)];
-  return Object.hasOwn(POWER_BY_ID, affinity)
-    ? route.map((element) => element === primaryElement(affinity) ? affinity : element)
-    : route;
+  const start = elements.indexOf(ZODIAC_BY_ID[signId].element);
+  const route = [...elements.slice(start), ...elements.slice(0, start)];
+  return Object.hasOwn(POWER_BY_ID, affinity) ?
+    route.map(element => element === primaryElement(affinity) ? affinity : element) : route;
 }

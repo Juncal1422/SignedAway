@@ -3,7 +3,7 @@ const cloaks = [0xce654d, 0x70996d, 0x83a7c7, 0x58b2b3, 0xd69a58, 0x87ab67,
   0xb39ad1, 0x527cb7, 0xc07d9d, 0x91a77f, 0x84bddc, 0x729ac2];
 const poses = {
   idle: [0, 9, 10, -1], walk: [10, 25, 26, -1], attack: [26, 35, 48, 0],
-  dash: [36, 43, 56, 0], hurt: [44, 49, 26, 0], slash: [50, 59, 48, 0],
+  dash: [36, 43, 67, 0], hurt: [44, 49, 26, 0], slash: [50, 59, 48, 0],
 };
 
 export function preparePlayerArt(scene, signIndex) {

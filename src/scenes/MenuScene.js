@@ -26,9 +26,7 @@ const effectEntries = [
   })),
   ...ASTROLOGICAL_ASPECTS.map((aspect) => ({
     category: 'ASPECTOS', title: aspect.name, detail: 'ASPECTO ZODIACAL',
-    description: aspect.id === 'quincunx' ? 'Ajusta valores heredados. No forma una afinidad nueva.'
-      : aspect.id === 'opposition' ? 'Puede formar una afinidad básica. No forma una afinidad avanzada.'
-        : 'Ajusta valores heredados y puede permitir afinidades básicas o avanzadas.',
+    description: `Con una receta compatible, hay un ${aspect.fusionChance}% de fusión. Con Libra la fusión está garantizada.`,
   })),
 ];
 const bossEntries = ZODIAC_SIGNS.map((sign, index) => ({
@@ -153,7 +151,7 @@ export class MenuScene extends Phaser.Scene {
         return [{
           title: `${suffix}: ${sign.name}`, color: ALL_ELEMENTS[run.element].color,
           sprite: ['zodiac', ZODIAC_SIGNS.indexOf(sign)],
-          description: `Signo: ${sign.name}. Elemento: ${ALL_ELEMENTS[run.element].name}. Poder: ${ZODIAC_BY_ID[run.basicSignId].spell.name}.`,
+          description: `Signo: ${sign.name}. Elemento: ${ALL_ELEMENTS[run.element].name}. Poder: ${run.power}.`,
           detail: `${run.outcome === 'victory' ? 'VICTORIA' : 'DERROTA'} / ${run.floors} PISOS / ${run.bosses.length} JEFES ENFRENTADOS`,
         }, ...run.bosses.map((boss) => ({
           title: BOSSES[boss.signId].title,

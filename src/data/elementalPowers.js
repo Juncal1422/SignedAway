@@ -5,7 +5,7 @@ const recipes = [
   ['fire', 'water', 'plasma', 'Plasma', 0xf35be1, { damageScale: 1.18 }, 'Aumenta un 18% el daño del ataque.'],
   ['fire', 'air', 'electricity', 'Electricidad', 0xffe65e, { chain: 0.28 }, 'El impacto salta a un enemigo a 85 px o menos con un 28% del daño.'],
   ['water', 'air', 'storm', 'Tormenta', 0x9aabff, { slow: 0.83, chain: 0.24 }, 'Reduce la velocidad un 17% y encadena un 24% del daño.'],
-  ['water', 'earth', 'poison', 'Veneno', 0xa9e454, { poison: 0.13 }, 'Intoxica durante 3 s. Inflige 5 pulsos del 13% del daño.'],
+  ['water', 'earth', 'poison', 'Veneno', 0xa9e454, { poison: 0.13 }, 'Envenena durante 2 s. Inflige 4 pulsos del 13% del daño.'],
   ['air', 'earth', 'sand', 'Arena', 0xf1ca81, { slow: 0.78 }, 'Cada impacto reduce un 22% la velocidad durante 1,2 s.'],
   ['magma', 'air', 'obsidian', 'Obsidiana', 0xc399da, { pierce: 2 }, 'Los disparos atraviesan dos enemigos adicionales.'],
   ['magma', 'water', 'metal', 'Metal', 0xbfcbd7, { armor: 0.16 }, 'Reduce un 16% el daño recibido.'],
@@ -29,15 +29,4 @@ export const ALL_ELEMENTS = { ...ELEMENTS, ...POWER_BY_ID };
 
 export function primaryElement(element) {
   return POWER_BY_ID[element] ? primaryElement(POWER_BY_ID[element].ingredients[0]) : element;
-}
-
-export function compositeAffinity(powerIds) {
-  const product = new Set(['damageScale', 'cooldownScale', 'roomSpeed', 'slow']);
-  const affinity = {};
-  for (const id of new Set(powerIds)) {
-    for (const [key, value] of Object.entries(POWER_BY_ID[id]?.effect ?? {})) {
-      affinity[key] = product.has(key) ? (affinity[key] ?? 1) * value : (affinity[key] ?? 0) + value;
-    }
-  }
-  return affinity;
 }

@@ -100,9 +100,6 @@ export class UIScene extends Phaser.Scene {
     this.healthText.setText(`VIDA ${Math.ceil(player.health)}/${player.stats.maxHealth}`);
     this.bar(17, 18, 101, player.health / player.stats.maxHealth, 0xc75873);
     this.bar(48, 32, 70, 1 - player.dashCooldown / player.stats.dashCooldown, 0x9dd6e5);
-    if (player.spell.chargeTime && player.charge > 0) {
-      this.bar(17, 249, 101, player.charge / player.spell.chargeTime, player.color);
-    }
     this.bossIcon.setVisible(Boolean(boss?.alive));
     if (boss?.alive) this.bossIcon.setFrame(boss.signFrame);
     if (boss?.alive) {
@@ -193,7 +190,7 @@ export class UIScene extends Phaser.Scene {
       for (const [y, value, color] of lines) {
         this.modal.push(label(this, 240, y, value, { size: Math.min(8, Math.floor(290 / value.length)), color }));
       }
-      this.modal.push(wrappedLabel(this, 240, 170, SPELL_DESCRIPTIONS[spell.kind], 280, { size: 7, color: ink.muted }));
+      this.modal.push(wrappedLabel(this, 240, 170, spell.description ?? SPELL_DESCRIPTIONS[spell.kind], 280, { size: 7, color: ink.muted }));
       this.modal.push(wrappedLabel(this, 240, 210, 'Daño por impacto directo antes de defensas y efectos secundarios. La cadencia ya incluye los poderes activos.', 278, { size: 7, color: ink.muted }));
     } else {
       const entries = build.powers.map(id => ZONES[id]);

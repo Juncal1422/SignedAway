@@ -15,17 +15,16 @@ npm run build
 npm run preview
 ```
 
-El juego arranca en el título. Usa WASD o flechas para moverte, espacio
-para esquivar, y mantén pulsado el ratón o J para lanzar. Sagitario carga
-su hechizo mientras mantienes pulsado el botón. Abre la pausa con Esc.
-Cada expedición tiene exactamente cuatro pisos. Una afinidad avanzada puede
-sustituir uno de los biomas de su familia. Cada sala despejada cura al personaje y cuenta para abrir el sello del jefe.
-La ficha (Tab) muestra los atributos y poderes fijados al entrar. El selector
-permite recorrer los posibles ataques y ver sus probabilidades de fusión.
-El signo elegido aporta seis puntos. Cada generación anterior aporta
-(3 + pisos superados) / distancia generacional a su signo. Una vez elegido
-el ataque por sorteo ponderado, una receta compatible se manifiesta con
-probabilidad 0,5 + 0,5 × probabilidad de su signo.
+Usa WASD o flechas para moverte, espacio para esquivar y ratón o J para atacar.
+Esc pausa y Tab abre la ficha. Una expedición tiene cuatro pisos. Cada jefe
+desbloquea su propio signo. Tras perder, la saga pasa al historial y los signos
+desbloqueados siguen disponibles para iniciar un nuevo linaje.
+
+En la primera generación cada signo usa su ataque propio. Tras una victoria,
+el selector compara el ataque anterior con el del signo elegido. Los aspectos
+fijan la probabilidad de fusión si hay una receta y el resto se reparte entre
+conservar y cambiar. Libra garantiza una fusión. Una fusión conserva el patrón
+del ataque anterior y aplica un rasgo del nuevo signo y el efecto elemental.
 
 Los catálogos del menú explican hechizos, aspectos, afinidades,
 enemigos y jefes. El historial incluye los signos, poderes, elementos y
@@ -76,17 +75,12 @@ y las señales de combate.
   con estadísticas base y un patrón de hechizo propio por signo. Ajusta
   allí la vida, velocidad, cadencia, daño y parámetros de patrón. Aries,
   Cáncer, Libra y Capricornio son los signos cardinales iniciales.
-- `src/data/astrologyTable.js` construye la matriz de cruces a partir de la
-  distancia en la rueda. Los aspectos controlan el peso del padre, los
-  multiplicadores de daño y cadencia y la amplitud de cada tirada.
-  `predictInheritance` calcula centros e intervalos. `rollInheritance`
-  tira una vez por campo, con RNG inyectable para comprobaciones.
-  Mantén las reglas independientes de Phaser y del guardado.
+- `src/data/astrologyTable.js` fija las probabilidades de fusión según
+  la distancia en la rueda zodiacal. `GeneticSystem.js` prepara las tres
+  opciones que muestra el selector y usa una sola extracción al entrar.
 - `elementalPowers.js` contiene seis recetas básicas y doce avanzadas.
-  El quincuncio impide una nueva fusión y la oposición permite solo fusiones
-  básicas. La herencia consulta primero las afinidades más recientes que
-  tengan una combinación válida. Cada poder nuevo se suma a los anteriores. Tiempo ralentiza todo el combate
-  enemigo y Miasma inflige daño al entrar.
+  Se comprueba primero el elemento del ataque anterior y luego el del
+  último signo. Las fusiones avanzadas parten de una fusión previa.
 - `enemiesData.js` separa stats, arquetipos y secuencias de los jefes de
   su comportamiento. Las salas de jefe eligen uno de los tres signos del
   elemento. Cada uno tiene patrones propios y ritmos de movimiento

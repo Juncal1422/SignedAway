@@ -37,6 +37,11 @@ export class Boss extends Enemy {
 
   update(delta) {
     if (!this.updateStatus(delta)) return;
+    if (this.stunRemaining) {
+      this.sigil.setPosition(this.x, this.y - 23);
+      this.drawHealth();
+      return;
+    }
     const player = this.scene.player;
     const dx = player.x - this.x;
     const dy = player.y - this.y;

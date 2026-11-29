@@ -5,8 +5,8 @@ import { affinityColor } from '../systems/GeneticSystem.js';
 
 import { preparePlayerArt } from '../systems/playerArt.js';
 
-const dashDuration = 144;
-const dashSpeed = 345;
+const dashDuration = 120;
+const dashSpeed = 414;
 const movementKeys = { up: 'W', down: 'S', left: 'A', right: 'D', fire: 'J', dash: 'SPACE' };
 
 export class Player {
@@ -26,7 +26,6 @@ export class Player {
     this.dashRemaining = 0;
     this.invulnerable = 0;
     this.castCooldown = 0;
-    this.charge = 0;
     this.aimAngle = 0;
     this.trailTimer = 0;
     this.sprite = scene.add.sprite(x, y, this.art, this.facing * 60).setScale(0.37).setDepth(12);
@@ -57,12 +56,11 @@ export class Player {
   }
 
   update(delta) {
+    this.blazeRemaining = Math.max(0, (this.blazeRemaining ?? 0) - delta);
     this.actionTimer = Math.max(0, (this.actionTimer ?? 0) - delta);
     this.dashCooldown = Math.max(0, this.dashCooldown - delta);
-    this.dashRemaining = Math.max(0, this.dashRemaining - delta);
     this.invulnerable = Math.max(0, this.invulnerable - delta);
     this.castCooldown = Math.max(0, this.castCooldown - delta);
-    this.shieldRemaining = Math.max(0, (this.shieldRemaining ?? 0) - delta);
     const horizontal = Number(this.keys.right.isDown || this.arrows.right.isDown) - Number(this.keys.left.isDown || this.arrows.left.isDown);
     const vertical = Number(this.keys.down.isDown || this.arrows.down.isDown) - Number(this.keys.up.isDown || this.arrows.up.isDown);
     const moving = Boolean(horizontal || vertical);
@@ -70,9 +68,7 @@ export class Player {
     const pointer = this.scene.input.activePointer;
     const heldMouse = pointer.leftButtonDown() && this.pointerInRoom(pointer);
     const mouseCasting = heldMouse || this.pointerCastRequested;
-    const casting = this.spell.chargeTime
-      ? heldMouse || this.keys.fire.isDown
-      : mouseCasting || this.keys.fire.isDown || this.castRequested;
+    const casting = mouseCasting || this.keys.fire.isDown || this.castRequested;
     this.pointerCastRequested = false;
     this.castRequested = false;
     if (mouseCasting) {
@@ -84,8 +80,9 @@ export class Player {
 
     const dashRequested = this.dashRequested;
     this.dashRequested = false;
-    if (dashRequested && this.dashCooldown === 0) {
+    if (dashRequested && this.dashCooldown === 0 && !this.attackMotion) {
       this.dashRemaining = dashDuration;
+      this.dashTargets = new Set();
       this.face(moveAngle);
       this.playAction('dash', dashDuration);
       this.dashCooldown = this.stats.dashCooldown;
@@ -94,12 +91,17 @@ export class Player {
       this.trailTimer = 0;
     }
     if (this.dashRemaining > 0) {
-      this.move(this.dashAngle, dashSpeed * delta / 1000);
+      const step = Math.min(delta, this.dashRemaining);
+      this.dashRemaining -= step;
+      this.move(this.dashAngle, dashSpeed * step / 1000);
+      if (this.blazeRemaining) this.dashStrike(this.dashAngle, this.dashTargets);
       this.trailTimer -= delta;
       if (this.trailTimer <= 0) {
         this.scene.dashTrail(this);
-        this.trailTimer = 24;
+        this.trailTimer = 14;
       }
+    } else if (this.attackMotion) {
+      this.updateAttackMotion(delta);
     } else {
       const shallowWater = !this.scene.room.cleared && this.scene.floor.biome === 'water'
         && terrainAt(this.scene.room, this.x, this.y);
@@ -122,14 +124,7 @@ export class Player {
     if (this.invulnerable && !this.dashRemaining && !this.actionTimer) {
       this.sprite.setAlpha(Math.floor(this.invulnerable / 58) % 2 ? 0.68 : 1);
     } else this.sprite.setAlpha(1);
-    if (casting && this.castCooldown === 0) {
-      if (!this.spell.chargeTime || (this.charge += delta) >= this.spell.chargeTime) {
-        this.cast();
-        this.charge = 0;
-      }
-    } else if (!casting) {
-      this.charge = 0;
-    }
+    if (casting && this.castCooldown === 0) this.cast();
   }
 
   pointerInRoom(pointer) {
@@ -155,58 +150,68 @@ export class Player {
     this.sprite.play(`${this.art}-${this.facing}-${pose}`);
   }
 
-  cast() {
-    if (!this.dashRemaining && !(this.actionPose === 'hurt' && this.actionTimer)) this.playAction(['sweep', 'returning', 'piercing'].includes(this.spell.kind) ? 'slash' : 'attack', 210);
-    const spell = this.spell;
-    const aim = this.aimAngle;
-    this.castCooldown = spell.cooldown;
-    const projectile = {
-      owner: this, x: this.x + Math.cos(aim) * 9, y: this.y + Math.sin(aim) * 9,
-      angle: aim, speed: spell.speed, lifetime: spell.speed ? 1000 * spell.range / spell.speed : 240,
-      damage: spell.damage, color: this.color, frame: this.attackFrame,
-    };
+  updateAttackMotion(delta) {
+    if (!this.attackMotion) return;
+    const motion = this.attackMotion;
+    const step = Math.min(motion.remaining, delta);
+    motion.remaining -= step;
+    this.move(motion.angle, dashSpeed * step / 1000);
+    if (motion.strike) this.dashStrike(motion.angle, motion.targets);
+    if (!motion.remaining) this.attackMotion = null;
+  }
 
-    if (spell.kind === 'split') {
-      const spread = Phaser.Math.DegToRad(spell.spreadDegrees);
-      for (let index = 0; index < spell.count; index++) {
-        const offset = spread * (index / (spell.count - 1) - 0.5);
-        this.scene.addProjectile({ ...projectile, angle: aim + offset, frame: this.attackFrame });
-      }
-    } else if (['ripple', 'sweep', 'shield'].includes(spell.kind)) {
-      if (spell.kind === 'shield') this.shieldRemaining = spell.duration;
+  dashStrike(angle, targets) {
+    const spell = this.spell;
+    for (const enemy of this.scene.enemies) {
+      if (!enemy.alive || targets.has(enemy) || Math.hypot(enemy.x - this.x, enemy.y - this.y) > this.radius + enemy.radius + 3) continue;
+      targets.add(enemy);
       this.scene.addProjectile({
-        ...projectile, x: this.x, y: this.y, lifetime: spell.duration ?? 340,
-        radius: spell.radius ?? spell.range,
-        kind: spell.kind,
-        spreadRadians: Phaser.Math.DegToRad(spell.spreadDegrees ?? 360),
-      });
-    } else if (spell.kind === 'summon' || spell.kind === 'trap') {
-      const placementDistance = spell.kind === 'trap' ? spell.range : spell.range * 0.32;
-      const x = this.x + Math.cos(aim) * placementDistance;
-      const y = this.y + Math.sin(aim) * placementDistance;
-      const blocked = this.scene.blocked(x, y, 6);
-      this.scene.addProjectile({
-        ...projectile, x: blocked ? this.x : x, y: blocked ? this.y : y, frame: this.attackFrame,
-        kind: spell.kind, lifetime: spell.duration, radius: spell.radius ?? 0,
-      });
-    } else if (spell.kind === 'orbit') {
-      for (const angle of [aim, aim + Math.PI]) {
-        this.scene.addProjectile({
-          ...projectile, angle, kind: 'orbit', lifetime: spell.duration,
-          radius: Math.max(5, spell.radius - 27), hitInterval: 360, frame: this.attackFrame,
-        });
-      }
-    } else {
-      this.scene.addProjectile({
-        ...projectile, kind: spell.kind, pierce: spell.pierce, bounces: spell.bounces,
-        lifetime: projectile.lifetime * (spell.kind === 'returning' ? 2.35 : 1),
-        frame: this.attackFrame,
+        owner: this, x: enemy.x, y: enemy.y, kind: 'contact', target: enemy, angle,
+        radius: 1, lifetime: 70, damage: spell.damage, frame: this.attackFrame, color: this.color, spell,
       });
     }
   }
 
+  cast() {
+    if (this.attackMotion || (this.dashRemaining && this.spell.kind === 'lunge')) return;
+    const spell = this.spell;
+    const aim = this.aimAngle;
+    this.castCooldown = spell.cooldown;
+    if (!this.dashRemaining && !(this.actionPose === 'hurt' && this.actionTimer)) {
+      this.playAction(['claw','spear','burst'].includes(spell.kind) ? 'slash' : 'attack', 210);
+    }
+    const shot = {
+      owner: this, x: this.x, y: this.y, angle: aim,
+      damage: spell.damage, color: this.color, frame: this.attackFrame, spell,
+    };
+    if (spell.kind === 'blaze') {
+      this.blazeRemaining = spell.duration;
+      this.scene.addProjectile({ ...shot, kind: 'blaze', radius: 13, lifetime: spell.duration });
+    } else if (spell.kind === 'lunge') {
+      this.face(aim);
+      this.playAction('dash', dashDuration / 2);
+      this.attackMotion = { angle: aim, remaining: dashDuration / 2, strike: true, targets: new Set() };
+    } else if (spell.kind === 'clone') {
+      const target = this.scene.enemies.filter(enemy => enemy.alive)
+        .sort((a,b) => Math.hypot(a.x-this.x,a.y-this.y)-Math.hypot(b.x-this.x,b.y-this.y))[0];
+      if (target && Math.hypot(target.x-this.x,target.y-this.y) <= spell.range) {
+        this.scene.addProjectile({ ...shot, kind: 'clone', target, lifetime: 740 });
+      }
+    } else if (spell.speed) {
+      this.scene.addProjectile({ ...shot, kind: spell.kind, speed: spell.speed,
+        pierce: (spell.pierce ?? 0) + (spell.extraPierce ?? 0), radius: spell.kind.endsWith('wave') ? 7 : 0,
+        lifetime: spell.range ? 1000 * spell.range / spell.speed : Infinity });
+      if (spell.recoil) this.attackMotion = { angle: aim + Math.PI, remaining: dashDuration / 2 };
+    } else {
+      const forward = spell.range ?? 0;
+      this.scene.addProjectile({ ...shot, x: this.x + Math.cos(aim)*forward, y: this.y + Math.sin(aim)*forward,
+        kind: spell.kind, radius: spell.radius, lifetime: 230 + (spell.extraPierce ? 100 : 0),
+        spreadRadians: Phaser.Math.DegToRad(spell.spread ?? 360) });
+    }
+  }
+
   takeDamage(amount) {
-    if (!this.alive || this.invulnerable > 0 || this.shieldRemaining > 0) return false;
+    if (!this.alive || this.invulnerable > 0) return false;
     if (this.roomShield > 0) {
       this.roomShield--;
       this.invulnerable = 260;

@@ -40,6 +40,7 @@ export class Enemy {
 
   update(delta) {
     if (!this.updateStatus(delta)) return;
+    if (this.stunRemaining) { this.drawHealth(); return; }
     const player = this.scene.player;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
@@ -60,14 +61,15 @@ export class Enemy {
 
   updateStatus(delta) {
     if (!this.alive) return false;
-    this.attackTimer -= delta;
+    if (!this.stunRemaining) this.attackTimer -= delta;
+    this.stunRemaining = Math.max(0, (this.stunRemaining ?? 0) - delta);
     this.poseRemaining = Math.max(0, this.poseRemaining - delta);
     this.rootRemaining = Math.max(0, (this.rootRemaining ?? 0) - delta);
     if (this.poisonTicks) {
       this.poisonTimer -= delta;
       if (this.poisonTimer <= 0) {
         this.poisonTicks--;
-        this.poisonTimer += 600;
+        this.poisonTimer += this.poisonInterval;
         this.takeDamage(this.poisonDamage);
         if (!this.alive) return false;
       }
@@ -218,10 +220,11 @@ export class Enemy {
     this.burnTicks = 4;
   }
 
-  applyPoison(damage) {
+  applyPoison(damage, ticks = 5, interval = 600) {
     this.poisonDamage = Math.max(this.poisonTicks ? this.poisonDamage : 0, damage);
-    if (!this.poisonTicks) this.poisonTimer = 600;
-    this.poisonTicks = 5;
+    if (!this.poisonTicks) this.poisonTimer = interval;
+    this.poisonInterval = interval;
+    this.poisonTicks = ticks;
   }
 
   pullToward(owner, distance) {
@@ -232,9 +235,18 @@ export class Enemy {
     if (!this.scene.blocked(x, y, this.radius)) this.sprite.setPosition(x, y);
   }
 
-  applySlow(multiplier) {
+  push(angle, distance) {
+    for (let moved = 0; moved < distance; moved += 3) {
+      const step = Math.min(3, distance-moved);
+      const x = this.x + Math.cos(angle)*step, y = this.y + Math.sin(angle)*step;
+      if (this.scene.blocked(x, y, this.radius)) return;
+      this.sprite.setPosition(x, y);
+    }
+  }
+
+  applySlow(multiplier, duration = 1200) {
     this.slowMultiplier = Math.min(this.slowRemaining ? this.slowMultiplier : 1, multiplier);
-    this.slowRemaining = 1200;
+    this.slowRemaining = Math.max(this.slowRemaining ?? 0, duration);
   }
 
   drawHealth() {
