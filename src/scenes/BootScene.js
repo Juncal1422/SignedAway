@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { SPELL_ELEMENTS, SPELL_FRAMES } from '../art/attackEffects.js';
 import { configureCamera } from './UIScene.js';
 
 // Las rutas relativas del build conservan el punto de entrada en GitHub Pages.
@@ -11,6 +12,7 @@ const sheets = [
   ['player', 'sprites/player.png', 64],
   ['enemies', 'sprites/enemies.png', 64],
   ['bosses', 'sprites/bosses.png', 64],
+  ['spells', 'sprites/spells.png', 64],
   ['projectiles', 'sprites/projectiles.png', 64],
   ['tiles', 'tilesets/gothic_dungeon_tileset.png', 64],
   ['zodiac', 'ui/icons_zodiac.png', 64],
@@ -93,6 +95,17 @@ export class BootScene extends Phaser.Scene {
       this.add.bitmapText(240, 156, 'pixel-font', this.loadErrors.join(' ').toUpperCase(), 8).setOrigin(0.5);
       return;
     }
+    SPELL_ELEMENTS.forEach((element, row) => {
+      ['cast', 'impact', 'pillar'].forEach((pose, column) => {
+        const start = (row * 3 + column) * SPELL_FRAMES;
+        this.anims.create({
+          key: `spell-${element}-${pose}`,
+          frames: this.anims.generateFrameNumbers('spells', { start, end: start + SPELL_FRAMES - 1 }),
+          frameRate: pose === 'pillar' ? 24 : 48,
+          skipMissedFrames: false,
+        });
+      });
+    });
     const texture = this.textures.createCanvas('element-glow', 48, 48);
     const context = texture.getContext();
     const gradient = context.createRadialGradient(24, 24, 0, 24, 24, 24);

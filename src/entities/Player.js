@@ -36,7 +36,7 @@ export class Player {
       16 + ZODIAC_SIGNS.findIndex((sign) => sign.id === build.basicSignId);
     this.art = preparePlayerArt(
       scene,
-      ZODIAC_SIGNS.findIndex((sign) => sign.id === build.signId),
+      build.element,
     );
     this.facing = 2;
     this.alive = true;
@@ -53,14 +53,6 @@ export class Player {
     this.shadow = scene.add
       .ellipse(x, y + 8, 15, 5, 0x090911, 0.72)
       .setDepth(3);
-    this.playerTint = build.powers.length
-      ? Phaser.Display.Color.Interpolate.ColorWithColor(
-          Phaser.Display.Color.IntegerToColor(0xffffff),
-          Phaser.Display.Color.IntegerToColor(this.color),
-          100,
-          48,
-        )
-      : null;
     this.velocity = new Phaser.Math.Vector2();
     this.pointerWorld = new Phaser.Math.Vector2();
     this.keys = scene.input.keyboard.addKeys(movementKeys, true);
@@ -181,14 +173,6 @@ export class Player {
     if (this.scene.canTint) {
       if (this.actionPose === 'hurt' && this.actionTimer > 155)
         this.sprite.setTintFill(0xffc3af);
-      else if (this.playerTint)
-        this.sprite.setTint(
-          Phaser.Display.Color.GetColor(
-            this.playerTint.r,
-            this.playerTint.g,
-            this.playerTint.b,
-          ),
-        );
       else this.sprite.clearTint();
     }
     if (this.invulnerable && !this.dashRemaining && !this.actionTimer) {

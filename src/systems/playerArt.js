@@ -1,10 +1,11 @@
 import { PLAYER_FACING_FRAMES, PLAYER_POSES } from '../art/playerFrames.js';
 
-// Cada fila contiene las poses de una orientación, en sentido horario desde el este.
-const cloaks = [0xce654d, 0x70996d, 0x83a7c7, 0x58b2b3, 0xd69a58, 0x87ab67,
-  0xb39ad1, 0x527cb7, 0xc07d9d, 0x91a77f, 0x84bddc, 0x729ac2];
-export function preparePlayerArt(scene, signIndex) {
-  const key = 'traveller-' + signIndex;
+import { ALL_ELEMENTS } from '../data/elementalPowers.js';
+
+// Solo los cuatro tonos neutros de tela reciben el filtro elemental.
+const fabric = new Map([[0x313131,0.27],[0x606060,0.55],[0x929292,0.94],[0xd3d3d3,1.42]]);
+export function preparePlayerArt(scene, element) {
+  const key = 'traveller-' + element;
   if (scene.textures.exists(key)) return key;
   const image = scene.textures.get('player').getSourceImage();
   const canvas = document.createElement('canvas');
@@ -13,11 +14,10 @@ export function preparePlayerArt(scene, signIndex) {
   const ctx = canvas.getContext('2d');
   ctx.drawImage(image, 0, 0);
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const palette = new Map([[0xc47c6a, 1], [0x71495b, 0.58], [0xf2c3a0, 1.55]]);
-  const cloth = cloaks[signIndex];
+  const cloth = ALL_ELEMENTS[element].color;
   for (let i = 0; i < pixels.data.length; i += 4) {
     const data = pixels.data;
-    const tone = palette.get(data[i] << 16 | data[i+1] << 8 | data[i+2]);
+    const tone = fabric.get(data[i] << 16 | data[i+1] << 8 | data[i+2]);
     if (!tone) continue;
     for (let j=0; j<3; j++) {
       const channel = cloth >> (16-8*j) & 255;

@@ -354,13 +354,25 @@ export class GameScene extends Phaser.Scene {
     this.fade(particles, 140, 1.45);
   }
 
+  animateSpell(x, y, element, pose, scale, angle = 0) {
+    const effect = this.add.sprite(x, y, 'spells').setScale(scale).setRotation(angle).setDepth(16);
+    this.resetEffects.add(effect);
+    effect.once('animationcomplete', () => {
+      this.resetEffects.delete(effect);
+      effect.destroy();
+    });
+    effect.play(`spell-${element}-${pose}`);
+  }
+
   attackFlash(player, angle) {
     const { kind } = player.spell;
     const look = attackAppearance(player.build);
     const around = kind === 'quake' || kind === 'blaze' || kind === 'clone';
     const x = player.x + (around ? 0 : Math.cos(angle)*8);
     const y = player.y + (around ? 0 : Math.sin(angle)*8);
-    const mark = this.add.graphics({ x, y }).setDepth(16);
+    const pillar = kind === 'blaze' || kind === 'clone';
+    this.animateSpell(x,y-(pillar ? 8 : 0),look.element,pillar ? 'pillar' : 'cast',around ? 0.72 : 0.49,around ? 0 : angle);
+    const mark = this.add.graphics({ x, y }).setDepth(15);
     for (let i=0; i<7; i++) {
       const ray = around ? i*Math.PI*2/7 : angle+(i-3)*0.28;
       const radius = 4 + i%3*2;
@@ -370,8 +382,9 @@ export class GameScene extends Phaser.Scene {
     this.fade(mark, around ? 300 : 150, around ? 2.4 : 1.7);
   }
 
-  attackImpact(x, y, angle, color, { motif, core, accent, inherited }) {
-    const mark = this.add.graphics({ x, y }).setDepth(16);
+  attackImpact(x, y, angle, color, { element, motif, core, accent, inherited }) {
+    this.animateSpell(x,y,element,'impact',inherited ? 0.60 : 0.43,angle);
+    const mark = this.add.graphics({ x, y }).setDepth(15);
     for (let index=0; index<(inherited ? 7 : 4); index++) {
       const ray = angle + index*2.4;
       drawMotif(mark, inherited && index%2 ? accent : motif, Math.cos(ray)*6, Math.sin(ray)*6, ray, 3,

@@ -174,7 +174,7 @@ export class Projectile {
     if (gap > 15) {
       const distance = Math.min(gap-13, delta*0.6);
       this.sprite.setPosition(this.x + Math.cos(angle)*distance, this.y + Math.sin(angle)*distance);
-      this.sprite.setFrame(facing*PLAYER_FACING_FRAMES + 10 + Math.floor(this.age/32)%16);
+      this.sprite.setFrame(facing*PLAYER_FACING_FRAMES + 10 + Math.floor(this.age/32)%14);
       return;
     }
     this.sprite.setFrame(facing*PLAYER_FACING_FRAMES + 50 + Math.min(9, Math.floor((this.age-(this.lastSwing ?? this.age))/12)));

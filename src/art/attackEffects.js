@@ -1,3 +1,8 @@
+import { ALL_ELEMENTS } from '../data/elementalPowers.js';
+
+export const SPELL_FRAMES = 12;
+export const SPELL_ELEMENTS = Object.keys(ALL_ELEMENTS);
+
 const elements = {
   fire: ['ember', 0xffe6a8], earth: ['shard', 0xe4ebac], air: ['ribbon', 0xeae8ff], water: ['droplet', 0xd6fdff],
   magma: ['ember', 0xffc878], plasma: ['orbit', 0xffe5ff], electricity: ['bolt', 0xfff9ac],
@@ -14,7 +19,7 @@ export function attackAppearance(build) {
   const accent = spell.echo ? 'orbit' : spell.splash ? 'droplet' :
     spell.extraPierce ? 'ray' : spell.push || spell.recoil ? 'ribbon' :
     spell.stun ? 'bolt' : spell.slow ? 'clock' : spell.afterglow ? 'ember' : 'shard';
-  return { motif, core, accent, inherited: Boolean(build.fusionSignId) };
+  return { element: build.element, motif, core, accent, inherited: Boolean(build.fusionSignId) };
 }
 
 export function drawMotif(graphics, motif, x, y, angle, size, color, alpha) {

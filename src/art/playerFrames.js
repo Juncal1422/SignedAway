@@ -4,7 +4,7 @@ export const PLAYER_FACING_FRAMES = 96;
 
 export const PLAYER_POSES = {
   idle: [0, 9, 10, -1],
-  walk: [10, 25, 26, -1],
+  walk: [10, 23, 26, -1],
   attack: [26, 35, 48, 0],
   dash: [36, 43, 67, 0],
   hurt: [44, 49, 26, 0],

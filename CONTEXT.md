@@ -100,9 +100,10 @@ matrices o en la paleta del generador.
 
 | Archivo en `public/assets/` | Disposición |
 | --- | --- |
-| `sprites/player.png` | 96 poses de 64×64 por orientación en dos filas de 48. Rangos en `src/art/playerFrames.js`. Incluye carrera, dash, embestida, retroceso y pisotón. |
+| `sprites/player.png` | 96 poses de 64×64 por orientación en dos filas de 48. Rangos en `src/art/playerFrames.js`. Carrera de 14 poses, dash, embestida, retroceso y pisotón. |
 | `sprites/enemies.png` | Veinte poses de 64×64 por variante. Tres filas por signo en orden zodiacal, una por arquetipo |
 | `sprites/bosses.png` | Veinte poses de 64×64 por jefe, filas en orden zodiacal |
+| `sprites/spells.png` | Tres secuencias de 12 poses de 64×64 por elemento. Lanzamiento, impacto y columna. |
 | `sprites/projectiles.png` | Ocho fases de 64×64 por fila. 16 perfiles hostiles, 12 del jugador y 12 de jefe |
 | `tilesets/gothic_dungeon_tileset.png` | 58 tiles de 64×64 por bioma. Suelos 0–1, muro 2, grieta 3, altar 4, arco 5, escombro 6, pavimento ritual 7 y terreno animado 8–9 y muros conectados 10–57 (16 máscaras en tres variantes) |
 | `ui/panel_nineslice.png`, `ui/button_nineslice.png` | Marcos de 64×64 con márgenes de 6 px |
