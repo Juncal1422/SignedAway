@@ -1,5 +1,5 @@
 // Vida y daño en puntos, velocidad en píxeles/s, tiempos en ms. El atlas de
-// enemigos usa una columna por arquetipo y una fila por elemento primario.
+// enemigos usa veinte poses por fila y tres arquetipos por signo.
 export const ENEMY_ARCHETYPES = {
   melee: { health: 30, speed: 65, damage: 9, reach: 21, interval: 780, frame: 0 },
   ranged: { health: 23, speed: 45, damage: 8, reach: 116, interval: 1430, frame: 1 },
@@ -18,18 +18,18 @@ export const ENEMY_ELEMENTS = {
 // Cada jefe alterna patrones. Por debajo del 45% cambia el orden de la
 // secuencia, reduce su recuperación y desbloquea una acción final propia.
 export const BOSSES = {
-  aries: { title: 'Aries del rescoldo', health: 235, speed: 52, damage: 11, interval: 1090, style: 'brawler', pattern: ['charge', 'trench', 'stampede'] },
-  taurus: { title: 'Tauro del sepulcro', health: 278, speed: 36, damage: 14, interval: 1340, style: 'anchor', pattern: ['hammer', 'barricade', 'quake'] },
-  gemini: { title: 'Géminis del umbral', health: 216, speed: 59, damage: 9, interval: 960, style: 'skirmish', pattern: ['twins', 'trade', 'pincer'] },
-  cancer: { title: 'Cáncer de la sima', health: 247, speed: 42, damage: 11, interval: 1170, style: 'anchor', pattern: ['tide', 'shell', 'undertow'] },
-  leo: { title: 'Leo de la corona', health: 253, speed: 48, damage: 12, interval: 1230, style: 'brawler', pattern: ['pounce', 'claw', 'pride'] },
-  virgo: { title: 'Virgo del barro', health: 242, speed: 40, damage: 10, interval: 1220, style: 'keeper', pattern: ['roots', 'seed', 'garden'] },
-  libra: { title: 'Libra del vacío', health: 224, speed: 56, damage: 10, interval: 1090, style: 'skirmish', pattern: ['scale', 'verdict', 'inversion'] },
-  scorpio: { title: 'Escorpio del abismo', health: 235, speed: 50, damage: 12, interval: 1020, style: 'skirmish', pattern: ['sting', 'burrow', 'brood'] },
-  sagittarius: { title: 'Sagitario de la pira', health: 212, speed: 52, damage: 16, interval: 1420, style: 'sniper', pattern: ['snipe', 'retreat', 'volley'] },
-  capricorn: { title: 'Capricornio de la falla', health: 276, speed: 40, damage: 13, interval: 1270, style: 'anchor', pattern: ['fault', 'rockfall', 'avalanche'] },
-  aquarius: { title: 'Acuario del vendaval', health: 231, speed: 56, damage: 10, interval: 1130, style: 'keeper', pattern: ['gust', 'vortex', 'stormfront'] },
-  pisces: { title: 'Piscis del espejo', health: 224, speed: 49, damage: 10, interval: 1090, style: 'sniper', pattern: ['bounce', 'shoal', 'reflection'] },
+  aries: { title: 'Aries', health: 235, speed: 52, damage: 11, interval: 1090, style: 'brawler', pattern: ['charge', 'trench', 'stampede'] },
+  taurus: { title: 'Tauro', health: 278, speed: 36, damage: 14, interval: 1340, style: 'anchor', pattern: ['hammer', 'barricade', 'quake'] },
+  gemini: { title: 'Géminis', health: 216, speed: 59, damage: 9, interval: 960, style: 'skirmish', pattern: ['twins', 'trade', 'pincer'] },
+  cancer: { title: 'Cáncer', health: 247, speed: 42, damage: 11, interval: 1170, style: 'anchor', pattern: ['tide', 'shell', 'undertow'] },
+  leo: { title: 'Leo', health: 253, speed: 48, damage: 12, interval: 1230, style: 'brawler', pattern: ['pounce', 'claw', 'pride'] },
+  virgo: { title: 'Virgo', health: 242, speed: 40, damage: 10, interval: 1220, style: 'keeper', pattern: ['roots', 'seed', 'garden'] },
+  libra: { title: 'Libra', health: 224, speed: 56, damage: 10, interval: 1090, style: 'skirmish', pattern: ['scale', 'verdict', 'inversion'] },
+  scorpio: { title: 'Escorpio', health: 235, speed: 50, damage: 12, interval: 1020, style: 'skirmish', pattern: ['sting', 'burrow', 'brood'] },
+  sagittarius: { title: 'Sagitario', health: 212, speed: 52, damage: 16, interval: 1420, style: 'sniper', pattern: ['snipe', 'retreat', 'volley'] },
+  capricorn: { title: 'Capricornio', health: 276, speed: 40, damage: 13, interval: 1270, style: 'anchor', pattern: ['fault', 'rockfall', 'avalanche'] },
+  aquarius: { title: 'Acuario', health: 231, speed: 56, damage: 10, interval: 1130, style: 'keeper', pattern: ['gust', 'vortex', 'stormfront'] },
+  pisces: { title: 'Piscis', health: 224, speed: 49, damage: 10, interval: 1090, style: 'sniper', pattern: ['bounce', 'shoal', 'reflection'] },
 };
 
 export const HYBRID_BOSS_SIGNS = {
@@ -77,7 +77,7 @@ export const ATTACK_DESCRIPTIONS = {
   ram: ['Embestida', 'Marca su posición y carga en línea recta.'],
   fan: ['Abanico', 'Dispara varios proyectiles hacia ti.'],
   eruption: ['Erupción', 'Marca tu posición y dos puntos a los lados.'],
-  shockwave: ['Onda de choque', 'Carga una explosión y dispara en todas direcciones.'],
+  shockwave: ['Onda', 'Carga una explosión y dispara en todas direcciones.'],
   ward: ['Baluarte', 'Reduce el daño recibido y prepara una zona de impacto.'],
   cross: ['Cruz', 'Lanza dos cruces de proyectiles giradas entre sí.'],
   spiral: ['Espiral', 'Dispara en círculos, girando entre descargas.'],
@@ -86,7 +86,7 @@ export const ATTACK_DESCRIPTIONS = {
   pulse: ['Pulso', 'Combina un anillo de disparos y una explosión localizada.'],
   lance: ['Lanza', 'Carga y dispara un proyectil rápido y estrecho.'],
   summon: ['Invocación', 'Llama a un luchador y dispara en abanico.'],
-  magma: ['Charco de magma', 'Deja lava activa durante aproximadamente un segundo.'],
+  magma: ['Lava', 'Deja lava activa durante aproximadamente un segundo.'],
   storm: ['Descarga', 'Lanza dos disparos y marca una explosión bajo tus pies.'],
 };
 export const ARCHETYPE_DESCRIPTIONS = {

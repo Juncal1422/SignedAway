@@ -3,6 +3,8 @@ import { ZODIAC_SIGNS } from '../data/zodiacData.js';
 import { ROOM_BOTTOM, ROOM_LEFT, ROOM_RIGHT, ROOM_TOP, terrainAt } from '../systems/MapGenerator.js';
 import { affinityColor } from '../systems/GeneticSystem.js';
 
+import { preparePlayerArt } from '../systems/playerArt.js';
+
 const dashDuration = 144;
 const dashSpeed = 345;
 const movementKeys = { up: 'W', down: 'S', left: 'A', right: 'D', fire: 'J', dash: 'SPACE' };
@@ -17,7 +19,8 @@ export class Player {
     this.radius = 6;
     this.color = affinityColor(build.element);
     this.attackFrame = 16 + ZODIAC_SIGNS.findIndex((sign) => sign.id === build.basicSignId);
-    this.idleFrame = 60 * ZODIAC_SIGNS.findIndex((sign) => sign.id === build.signId);
+    this.art = preparePlayerArt(scene, ZODIAC_SIGNS.findIndex(sign => sign.id === build.signId));
+    this.facing = 2;
     this.alive = true;
     this.dashCooldown = 0;
     this.dashRemaining = 0;
@@ -26,7 +29,7 @@ export class Player {
     this.charge = 0;
     this.aimAngle = 0;
     this.trailTimer = 0;
-    this.sprite = scene.add.sprite(x, y, 'player', this.idleFrame).setScale(0.37).setDepth(12);
+    this.sprite = scene.add.sprite(x, y, this.art, this.facing * 60).setScale(0.37).setDepth(12);
     this.shadow = scene.add.ellipse(x, y + 8, 15, 5, 0x090911, 0.72).setDepth(3);
     this.playerTint = build.powers.length ? Phaser.Display.Color.Interpolate.ColorWithColor(
       Phaser.Display.Color.IntegerToColor(0xffffff), Phaser.Display.Color.IntegerToColor(this.color), 100, 48,
@@ -83,6 +86,7 @@ export class Player {
     this.dashRequested = false;
     if (dashRequested && this.dashCooldown === 0) {
       this.dashRemaining = dashDuration;
+      this.face(moveAngle);
       this.playAction('dash', dashDuration);
       this.dashCooldown = this.stats.dashCooldown;
       this.invulnerable = Math.max(this.invulnerable, dashDuration + 22);
@@ -105,8 +109,10 @@ export class Player {
       this.velocity.y += (Math.sin(moveAngle) * speed - this.velocity.y) * response;
       if (this.velocity.lengthSq() > 6) this.move(this.velocity.angle(), this.velocity.length() * delta / 1000);
     }
-    this.sprite.setFlipX(Math.cos(this.dashRemaining ? this.dashAngle : this.aimAngle) < 0);
-    if (!this.actionTimer) this.sprite.play(`${this.build.signId}-${moving ? 'walk' : 'idle'}`, true);
+    if (!this.actionTimer) {
+      if (moving) this.face(moveAngle);
+      this.sprite.play(`${this.art}-${this.facing}-${moving ? 'walk' : 'idle'}`, true);
+    }
     this.shadow.setPosition(this.x, this.y + 8);
     if (this.scene.canTint) {
       if (this.actionPose === 'hurt' && this.actionTimer > 155) this.sprite.setTintFill(0xffc3af);
@@ -138,10 +144,15 @@ export class Player {
     if (!this.scene.blocked(this.x, y, this.radius)) this.sprite.y = y;
   }
 
+  face(angle) {
+    this.facing = (Math.round(angle / (Math.PI / 4)) + 8) % 8;
+  }
+
   playAction(pose, duration) {
+    if (pose === 'attack' || pose === 'slash') this.face(this.aimAngle);
     this.actionTimer = duration;
     this.actionPose = pose;
-    this.sprite.play(`${this.build.signId}-${pose}`);
+    this.sprite.play(`${this.art}-${this.facing}-${pose}`);
   }
 
   cast() {

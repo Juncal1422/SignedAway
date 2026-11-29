@@ -13,7 +13,7 @@ const styles = {
 
 export class Boss extends Enemy {
   constructor(scene, { x, y, element, signId, difficulty }) {
-    super(scene, { x, y, element, archetype: 'elemental', difficulty });
+    super(scene, { x, y, element, signId, archetype: 'elemental', difficulty });
     const data = BOSSES[signId];
     this.signId = signId;
     this.title = data.title;

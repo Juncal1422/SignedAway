@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { ALL_ELEMENTS, POWER_BY_ID, primaryElement } from '../data/elementalPowers.js';
+import { ALL_ELEMENTS, POWER_BY_ID } from '../data/elementalPowers.js';
 import { ASTROLOGICAL_ASPECTS } from '../data/astrologyTable.js';
-import { ARCHETYPE_DESCRIPTIONS, ATTACK_DESCRIPTIONS, BOSSES, ENEMY_ARCHETYPES, ENEMY_ELEMENTS, HYBRID_BOSS_SIGNS } from '../data/enemiesData.js';
+import { ARCHETYPE_DESCRIPTIONS, ATTACK_DESCRIPTIONS, BOSSES, ENEMY_ARCHETYPES, ENEMY_ELEMENTS } from '../data/enemiesData.js';
 import { SPELL_DESCRIPTIONS, ZODIAC_SIGNS, ZODIAC_BY_ID } from '../data/zodiacData.js';
 import { saveSystem } from '../systems/SaveSystem.js';
 import { button, configureCamera, frame, ink, label, wrappedLabel } from './UIScene.js';
@@ -36,14 +36,13 @@ const bossEntries = ZODIAC_SIGNS.map((sign, index) => ({
   detail: `VIDA BASE ${BOSSES[sign.id].health} / DAÑO BASE ${BOSSES[sign.id].damage}`,
   description: BOSSES[sign.id].pattern.map((id) => ATTACK_DESCRIPTIONS[id].join('. ')).join(' '),
 }));
-const enemyEntries = Object.entries(ALL_ELEMENTS).flatMap(([id, element]) => {
-  const variant = ENEMY_ELEMENTS[id] ?? ENEMY_ELEMENTS[primaryElement(id)];
-  const signs = HYBRID_BOSS_SIGNS[id] ?? ZODIAC_SIGNS.filter((sign) => sign.element === primaryElement(id)).map((sign) => sign.id);
+const enemyEntries = ZODIAC_SIGNS.flatMap((sign, index) => {
+  const variant = ENEMY_ELEMENTS[sign.element];
   return Object.entries(ARCHETYPE_DESCRIPTIONS).map(([kind, [name, description]]) => ({
-    title: `${name} / ${element.name}`, color: element.color,
-    sprite: ['enemies', (variant.frameRow * 3 + ENEMY_ARCHETYPES[kind].frame) * 20],
+    title: sign.name + ' / ' + name, color: ALL_ELEMENTS[sign.element].color,
+    sprite: ['enemies', (index * 3 + ENEMY_ARCHETYPES[kind].frame) * 20],
     description: kind === 'elemental' ? ATTACK_DESCRIPTIONS[variant.pattern].join('. ') : description,
-    detail: kind === 'elemental' ? `JEFES: ${signs.map((sign) => ZODIAC_BY_ID[sign].name).join(' / ')}` : '',
+    detail: ALL_ELEMENTS[sign.element].name,
   }));
 });
 
@@ -154,10 +153,10 @@ export class MenuScene extends Phaser.Scene {
         return [{
           title: `${suffix}: ${sign.name}`, color: ALL_ELEMENTS[run.element].color,
           sprite: ['zodiac', ZODIAC_SIGNS.indexOf(sign)],
-          description: `Signo: ${sign.name}. Elemento: ${ALL_ELEMENTS[run.element].name}. Poder: ${run.power}.`,
+          description: `Signo: ${sign.name}. Elemento: ${ALL_ELEMENTS[run.element].name}. Poder: ${ZODIAC_BY_ID[run.basicSignId].spell.name}.`,
           detail: `${run.outcome === 'victory' ? 'VICTORIA' : 'DERROTA'} / ${run.floors} PISOS / ${run.bosses.length} JEFES ENFRENTADOS`,
         }, ...run.bosses.map((boss) => ({
-          title: boss.title ?? BOSSES[boss.signId].title,
+          title: BOSSES[boss.signId].title,
           color: ALL_ELEMENTS[boss.element].color,
           sprite: ['bosses', ZODIAC_SIGNS.findIndex((candidate) => candidate.id === boss.signId) * 20],
           description: `${suffix} / ${ALL_ELEMENTS[boss.element].name} / ${boss.defeated ? 'VENCIDO' : 'ENFRENTADO'}`,

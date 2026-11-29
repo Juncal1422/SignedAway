@@ -105,202 +105,176 @@ function atlas(name, columns, rows, draw) {
   save(name, image);
 }
 
-const cloaks = [0xce654d, 0x70996d, 0x83a7c7, 0x58b2b3, 0xd69a58, 0x87ab67,
-  0xb39ad1, 0x527cb7, 0xc07d9d, 0x91a77f, 0x84bddc, 0x729ac2];
-
-atlas('sprites/player.png', 60, 12, (p, frame, sign) => {
-  const cloth = cloaks[sign], shade = blend(cloth, ink, 0.55), light = blend(cloth, pale, 0.52);
-  const gait = frame < 10 ? frame / 10 : (frame - 10) / 16;
-  const wave = Math.sin(gait * TAU);
-  const run = frame >= 10 && frame < 26, cast = frame >= 26 && frame < 36;
-  const dash = frame >= 36 && frame < 44, hurt = frame >= 44 && frame < 50;
-  const slash = frame >= 50;
-  const action = cast ? (frame-26)/9 : slash ? (frame-50)/9 : 0;
-  const step = run ? wave * 4.4 : 0;
-  const recoil = hurt ? Math.sin((frame-43)/7*Math.PI) : 0;
-  const lunge = dash ? Math.sin((frame-35)/9*Math.PI)*4 : 0;
-  const x = 15 + lunge - recoil*2.8 + Math.sin(action*Math.PI*2-1)*Number(cast || slash);
-  const y = 13 + (run ? -Math.abs(Math.cos(gait*TAU))*1.5 : wave*0.42) + recoil + lunge/3;
-  const tip = 7 - lunge + wave*1.8, hem = y + 10 - lunge;
-  // Capa de viaje abierta, forro de otro tono y broche de hombro.
-  p.poly([[x-3,y-2],[x+2,y],[x-1,y+8],[tip+2,hem+2],[tip-3,hem],[tip,hem-2],[x-6,y+2]],shade,ink);
-  p.poly([[x-4,y],[x-3,y+3],[tip+1,hem],[tip-1,hem-1]],cloth);
-  p.line(tip-2,hem,tip+2,hem+1.5,light,0.5);
-  for (const side of [-1,1]) {
-    const kneeX = x + side*step*0.52 + 1;
-    const toe = 15 + side*step - lunge*0.65;
-    const foot = 26 - (run ? Math.max(0,side*Math.cos(gait*TAU))*2.4 : 0);
-    p.line(x+side,y+6,kneeX,y+9,side<0?ink:0x606077,2.3);
-    p.line(kneeX,y+9,toe,foot,0x423b4a,2);
-    p.line(toe-0.6,foot,toe+1.7,foot+0.3,ink,1.5);
-    p.line(kneeX-0.4,y+9,kneeX+0.5,y+9.4,metal,0.5);
+atlas('sprites/player.png', 60, 8, (p, frame, facing) => {
+  // Proyección de la zancada y las extremidades sobre dos ejes del suelo.
+  const angle = facing * TAU / 8, dx = Math.cos(angle), dy = Math.sin(angle);
+  const walk = frame >= 10 && frame < 26, dash = frame >= 36 && frame < 44;
+  const hurt = frame >= 44 && frame < 50, slash = frame >= 50, cast = frame >= 26 && frame < 36;
+  const phase = (walk ? (frame-10)/16 : frame/10) * TAU;
+  const swing = walk ? Math.sin(phase) : 0;
+  const recoil = hurt ? -2.3 * Math.sin((frame-43)*Math.PI/7) : 0;
+  const thrust = dash ? 3.2*Math.sin((frame-35)*Math.PI/9) : recoil;
+  const cx = 16 + dx*thrust, cy = 14 + dy*thrust*0.65 + (walk ? -Math.abs(Math.cos(phase)) : 0.35*Math.sin(phase));
+  const point = (side,forward,height) => [cx - side*dy + forward*dx, cy + (side*dx + forward*dy)*0.55 + height];
+  const poly = (points,color) => p.poly(points.map(args => point(...args)),color,ink);
+  const cloth=0xc47c6a, dark=0x71495b, light=0xf2c3a0;
+  const sides = dx >= 0 ? [-1,1] : [1,-1];
+  for (const side of sides) {
+    const stride = side*swing*4;
+    const knee = point(side*2,stride*0.55,7.8);
+    const footHeight = 12-Math.max(0,side*swing)*2.4;
+    const foot = point(side*2,stride,footHeight);
+    p.line(...point(side,0,4),...knee,0x514d63,2.5);
+    p.line(...knee,...foot,ink,2.2);
+    p.line(...foot,...point(side*2,stride+1.5,footHeight),0x75675f,1.4);
   }
-  p.poly([[x-3,y-2],[x+3,y-2],[x+4,y+1],[x+2,y+5],[x+3,y+8],[x-1,y+7],[x-4,y+8],[x-3,y+3]],cloth,ink);
-  p.line(x-2,y,x+2,y+4,0x6c4d47,1.2);
-  p.line(x-3,y+4.4,x+2,y+5,metal,0.5);
-  p.rect(x+1,y+4.5,1,1,0xf8c171);
-  const crest = sign % 3;
-  p.poly([[x-5,y-3],[x-5.5,y-5.5],[x-3-crest,y-8.5],[x+0.5,y-9.1],[x+4,y-7.2],[x+4.6,y-4],[x+2,y-1.7],[x-2,y-1]],shade,ink);
-  p.poly([[x-4,y-5],[x-3,y-7.4],[x+0.8,y-8.4],[x+3.7,y-6.6],[x+1.8,y-6.8]],light);
-  p.poly([[x-0.6,y-4.5],[x+4.3,y-5.4],[x+4,y-3.6],[x+2.2,y-2.5],[x,y-3]],skin);
-  p.line(x+1.2,y-4.3,x+3.5,y-4.8,ink,0.5);
-  p.dot(x+3,y-4.2,pale);
-  p.poly([[x-4,y-2.8],[x+2,y-1.8],[x+1,y],[x-2,y-0.4],[tip,hem-3],[tip-1.4,hem-4.3]],light);
-  const arm = action*Math.PI*1.55-1.1;
-  const handX = x+(cast||slash?4+3*Math.sin(arm):3.5+step*0.37);
-  const handY = y+(cast||slash?2-2.5*Math.cos(arm):3.4);
-  p.line(x+2,y-0.8,handX,handY,shade,2.2);
-  p.oval(x+2.4,y-1,2.1,1.25,metal,ink);
-  p.line(handX-0.7,handY+0.2,handX+0.5,handY-0.2,skin,1.3);
-  if (slash) {
-    const angle = -2.2 + action*3.3;
-    const dx=Math.cos(angle), dy=Math.sin(angle);
-    p.poly([[handX,handY],[handX+4*dx-dy,handY+4*dy+dx],[handX+8*dx,handY+8*dy],[handX+4*dx+dy,handY+4*dy-dx]],metal,ink);
-    p.line(handX+2*dx,handY+2*dy,handX+8*dx,handY+8*dy,pale,0.5);
-  } else if (cast) {
-    const power = ELEMENTS[ZODIAC_SIGNS[sign].element].color;
-    for(let i=0;i<4;i++) {
-      const theta=action*5+i*Math.PI/2, r=1.5+Math.sin(action*Math.PI)*2.2;
-      p.line(handX+Math.cos(theta)*r,handY+Math.sin(theta)*r,handX+Math.cos(theta)*(r+1),handY+Math.sin(theta)*(r+1),power,0.5);
+  const cape = () => {
+    const wind = (dash ? 6 : 2) + Math.sin(phase)*0.9;
+    poly([[-3,-1,-3],[3,-1,-3],[4,-wind,6],[2,-wind-2,9],[-1,-wind,7.8],[-4,-wind-1,8]],dark);
+    p.line(...point(-2,-1,-2),...point(-3,-wind,6.5),cloth,1.3);
+    p.line(...point(0,-2,0),...point(1,-wind-1,7),light,0.5);
+  };
+  if (dy>=0) cape();
+  p.oval(cx,cy+1,3.5+Math.abs(dy),5.2,cloth,ink);
+  p.line(...point(-3,1.2,3),...point(3,1.2,3),0x685347,1.2);
+  const progress = slash ? (frame-50)/9 : cast ? (frame-26)/9 : 0;
+  for(const side of sides) {
+    const lead = side===1 && (cast||slash);
+    const hand = point(side*(lead ? 3+Math.cos(progress*Math.PI)*2 : 3),lead ? 2+5*Math.sin(progress*Math.PI) : -side*swing*2,lead ? 0 : 3);
+    p.line(...point(side*2,0,-2),...hand,dark,2.1);
+    p.oval(...hand,1.1,1.2,skin);
+    if(lead && slash) {
+      const a=angle+(progress-0.5)*2.7;
+      p.line(...hand,hand[0]+7*Math.cos(a),hand[1]+6*Math.sin(a)-1,metal,1.5);
     }
+    if(lead && cast) p.oval(hand[0]+dx*2,hand[1]+dy*2,1+Math.sin(progress*Math.PI)*1.6,1.6,light,pale);
   }
+  if(dy<0) cape();
+  p.oval(cx,cy-6,4.8,5.2,dark,ink);
+  p.poly([[cx-4,cy-7],[cx-2,cy-10],[cx+1,cy-10.6],[cx+3.6,cy-8.4],[cx,cy-8.9]],cloth);
+  if(dy>=-0.1) {
+    const fx=cx+dx*2.5, fy=cy-5+dy;
+    p.oval(fx,fy,2.1+Math.abs(dy)*1.4,2.2,skin,ink);
+    p.line(fx-1.3,fy-0.7,fx+1.3,fy-0.7,ink,0.6);
+    p.dot(fx+dx,fy-0.4,pale);
+  } else {
+    p.line(cx+dx,cy-9,cx+dx*2-1,cy-4,cloth,0.7);
+    p.line(cx+dx*2-1,cy-4,cx,cy-2,light,0.5);
+  }
+  p.line(...point(-3,0,-1),...point(2,0,-0.3),light,1);
 });
 
-const monsterColors = [0xcf735b, 0xa49b68, 0x9f9fcd, 0x62aab9];
-function bossRegalia(p, variant, x, y, pose, shine, element) {
-  const wave = Math.sin(pose * TAU / 10) * 1.7;
-  switch (variant) {
-    case 0:
-      p.poly([[x-8,y-6],[x-12,y-9],[x-13,y-13],[x-9,y-12],[x-5,y-9]], shine, ink);
-      p.poly([[x+5,y-8],[x+11,y-13],[x+12,y-10],[x+9,y-6]], shine, ink);
-      break;
-    case 1:
-      p.oval(x-8, y, 5.6, 4.8, element, shine);
-      p.oval(x+8, y, 5.6, 4.8, element, shine);
-      break;
-    case 2:
-      p.oval(x-7, y-9+wave, 3.5, 5, element, shine);
-      p.oval(x+8, y-8-wave, 3.5, 5, shine, ink);
-      break;
-    case 3:
-      p.oval(x, y+1, 12.8, 8.5, element, shine);
-      p.line(x-11,y-1,x-8,y-5,ink,2);
-      p.line(x+7,y-5,x+11,y-1,shine,2);
-      break;
-    case 4:
-      for (let spoke = 0; spoke < 10; spoke++) {
-        const angle = spoke * TAU / 10;
-        p.line(x + Math.cos(angle) * 6, y-4 + Math.sin(angle) * 6,
-          x + Math.cos(angle) * (10 + spoke % 2), y-4 + Math.sin(angle) * (9 + wave / 2), shine, 2);
-      }
-      break;
-    case 5:
-      p.line(x-7,y+5,x-11,y+10,element,2);
-      p.line(x-7,y+5,x-13,y+1,shine);
-      p.line(x+6,y-5,x+10,y-13,element,2);
-      p.dot(x+10,y-13,pale);
-      break;
-    case 6:
-      for (const side of [-1, 1]) {
-        p.poly([[x + 5 * side,y-1],[x + 12 * side,y-7+wave],[x + 10 * side,y+4],[x + 7 * side,y+8]], shine, ink);
-      }
-      break;
-    case 7:
-      p.line(x-5,y+5,x-11,y-1,element,3);
-      p.line(x-11,y-1,x-10,y-8+wave,shine,2);
-      p.line(x-10,y-8+wave,x-5,y-11,element,2);
-      p.line(x-5,y-11,x-3,y-9,pale);
-      break;
-    case 8:
-      p.oval(x+7,y-2,6.6,11.4,element,shine);
-      p.line(x+6,y-12,x+6,y+8,pale);
-      break;
-    case 9:
-      p.poly([[x-11,y+4],[x-11,y-3],[x-8,y-9],[x-5,y-5],[x-4,y+5]], element, shine);
-      p.poly([[x+6,y+4],[x+7,y-5],[x+11,y-10],[x+13,y+3]], element, shine);
-      break;
-    case 10:
-      p.oval(x-8,y+3+wave,5.5,6.5,element,shine);
-      p.line(x-10,y-4+wave,x-6,y-4+wave,pale);
-      break;
-    case 11:
-      p.poly([[x-4,y+2],[x-12,y-7],[x-10,y+4],[x-14,y+10+wave],[x-6,y+9]], shine, ink);
-      p.line(x+5,y-4,x+11,y-8-wave,element,2);
-      break;
-  }
-}
+const hides = [0xbb675e,0x88956c,0x9291cc,0x5f9ca2,0xdd9753,0x8cae7a,
+  0xb99ac4,0x7866a4,0xb87960,0x9ca5a4,0x7eb3c7,0x6bb6a4];
 
-function creature(p, kind, row, pose, boss = false, variant = 0) {
-  const element = monsterColors[row];
-  const armor = blend(element, ink, 0.35);
-  const shine = blend(element, pale, 0.49);
-  const phase = pose * TAU / 10;
-  const walk = pose < 10 ? 2.7 * Math.sin(phase) : 0;
-  const strike = pose >= 10 && pose < 16 ? Math.sin((pose-10)/6*Math.PI)*4.7 : 0;
-  const lean = pose >= 16 ? -2.8*(20-pose)/4 : strike / 2;
-  const body = boss ? 8 : kind === 0 ? (row === 1 ? 7 : 6) : 5;
-  const y = 15 - (pose < 10 ? Math.abs(Math.cos(phase))*1.1 : 0);
-  const x = 15 + lean;
-  if (boss) bossRegalia(p, variant, x, y, pose, shine, element);
-  if (kind === 2 && row === 2) {
-    p.poly([[x, y - 10], [x + 7, y - 1], [x + 3, y + 7], [x - 4, y + 10], [x - 8, y + 2]], armor, ink);
-    p.line(x - 7, y + 2, x + 7, y - 2, shine);
-    p.line(x - 6, y + 5, x + 3, y + 5, element);
-  } else {
-    p.line(x - 3, y + 4, x - 4 - walk, y + 10, ink, 3);
-    p.line(x + 3, y + 4, x + 4 + walk, y + 9, armor, 3);
-    p.poly([[x - body - 2, y + 3], [x - body, y - 3], [x, y - 8], [x + body - 1, y - 5],
-      [x + body, y + 5], [x + 1, y + 9], [x - body, y + 7]], armor, ink);
-    p.poly([[x - body + 1, y - 2], [x, y - 5], [x + body - 1, y - 3], [x + body - 3, y + 2], [x - 4, y + 4]], element, null);
-    p.line(x - body, y, x - body - 1, y + 5, shine);
-    p.line(x - 4, y + 4, x + 4, y + 4, ink);
+function zodiacBeast(p, sign, pose, role, boss=false) {
+  const phase = TAU * pose/10;
+  const stride = pose<10 ? Math.sin(phase) : 0;
+  const strike = pose>=10 && pose<16 ? Math.sin((pose-10)/6*Math.PI) : 0;
+  const recoil = pose>=16 ? (20-pose)/4 : 0;
+  const x = 15.4 + 1.9*strike-1.8*recoil;
+  const y = 16.6 - Math.abs(stride)*0.9 + recoil;
+  const hide = hides[sign], deep = blend(hide,ink,0.50), lit = blend(hide,pale,0.48);
+  const gold = boss ? 0xf3cb80 : lit;
+  const oval = (u,v,a,b,c,e=ink) => p.oval(x+u,y+v,a,b,c,e);
+  const line = (a,b,c,d,t,w=1) => p.line(x+a,y+b,x+c,y+d,t,w);
+  const poly = (pts,c,e=ink) => p.poly(pts.map(([u,v])=>[x+u,y+v]),c,e);
+  const eye = (u,v) => { oval(u,v,1.15,0.9,ink);p.dot(x+u+0.5,y+v-0.2,pale); };
+  const legs = (length=7) => {
+    for(const [i,u] of [-5,-3,3,5].entries()) {
+      const s = stride * (i%2 ? 1 : -1);
+      line(u,2,u+s*1.4,5,deep,2.3);
+      line(u+s*1.4,5,u+s*2.1-0.7,length,ink,1.7);
+    }
+  };
+  switch(sign) {
+    case 0: // Carnero lanudo con cuerno en espiral
+      legs(8); oval(-2,0,7.5,5.5,hide);
+      for(let i=0;i<5;i++) oval(-7+i*2.2,-3.4+Math.cos(i),2.4,2.5,lit,hide);
+      poly([[2,-5],[7,-5],[11,-1],[10,1],[6,1],[3,-1]],deep);
+      oval(3,-5,3.7,3.7,gold); oval(3.7,-4.7,1.9,2,deep);eye(7.4,-3);break;
+    case 1: // Uro bajo de testuz blindada
+      legs(8);poly([[-10,-3],[-7,-7],[0,-6],[5,-3],[8,3],[5,5],[-5,5],[-9,2]],hide);
+      oval(6,-1,4.7,4,deep);poly([[5,-3],[10,-5],[12,-9],[12,-4],[9,0]],gold);
+      poly([[2,-4],[2,-9],[0,-11],[4,-9],[5,-4]],lit);eye(7,-1);oval(9,1.5,2.5,1.4,hide);break;
+    case 2: // Dos máscaras suspendidas unidas por una cinta
+      for(const side of [-1,1]) {
+        const h=side*stride*1.7;
+        poly([[side*5-3,-6+h],[side*5+3,-7+h],[side*5+4,-2+h],[side*5,2+h],[side*5-3,-1+h]],side>0?lit:hide);
+        eye(side*5+0.8,-3+h);
+        poly([[side*5-2,1+h],[side*5+1,1+h],[side*6,6+h],[side*3,10+h],[side*4,5+h]],deep);
+      }
+      line(-4,2,0,4,lit);line(0,4,4,1,lit);break;
+    case 3: // Cangrejo ancho, pinzas articuladas
+      for(const s of [-1,1]) {
+        for(let j=0;j<3;j++) {line(s*4,j,s*(9+j),j+1+stride,deep,1.5);line(s*(9+j),j+1+stride,s*(10+j),j+4,lit);}
+        const v=-4-strike*2+s*stride;
+        oval(s*9,v,3.6,2.8,hide);poly([[s*9,v],[s*12,v-4],[s*12,v-1],[s*10,v+1]],gold);
+      }
+      oval(0,0,6.8,4.4,hide);line(-4,-2,3,-3,lit);eye(-2,-3);eye(2,-3);break;
+    case 4: // Felino con melena radial y cola alta
+      legs(8);line(-5,1,-10,-2,deep,2);line(-10,-2,-11,-6+stride,hide,1.7);oval(-11,-7+stride,1.7,2.2,lit);
+      oval(-2,0,6.7,3.8,hide);
+      for(let i=0;i<10;i++){const a=i*TAU/10;
+        poly([[4,-3],[4+7*Math.cos(a),-3+7*Math.sin(a)],[4+5*Math.cos(a+0.6),-3+5*Math.sin(a+0.6)]],i%2?deep:hide);}
+      oval(5,-3,3.6,3.2,lit);eye(6,-4);break;
+    case 5: // Espíritu vegetal en forma de campana
+      for(const s of [-1,1]) {
+        line(0,2,s*3,7,deep,2);line(s*3,7,s*(5+stride),9,lit);
+        poly([[s*2,-1],[s*8,-4-stride],[s*6,0],[s*3,2]],hide);
+      }
+      poly([[0,-9],[4,-5],[3,-1],[7,5],[2,4],[0,6],[-2,4],[-7,5],[-3,-1],[-4,-5]],hide);
+      poly([[-2,-8],[-5,-11],[-2,-11],[0,-9],[2,-13],[4,-12],[2,-8]],lit);eye(1,-5);break;
+    case 6: // Balanza alada, dos platillos oscilan bajo el travesaño
+      poly([[0,-9],[3,-5],[2,3],[0,8],[-2,3],[-3,-5]],lit);
+      line(-9,-4-stride,9,-4+stride,gold,1.5);
+      for(const s of [-1,1]) {
+        const top=-4+s*stride;
+        line(s*8,top,s*11,top+6,lit,0.6);line(s*8,top,s*5,top+6,lit,0.6);
+        poly([[s*12,top+6],[s*5,top+6],[s*7,top+8],[s*10,top+8]],hide);
+      }eye(0,-4);break;
+    case 7: // Escorpión de cola segmentada
+      for(let i=0;i<4;i++) {line(-3+i*2,1,-6+i*2,5+stride,lit);line(-6+i*2,5+stride,-4+i*2,6+stride,deep);}
+      for(const [u,v,r] of [[-5,0,3],[-8,-2,2.5],[-10,-5,2],[-9,-8,1.8],[-6,-10,1.6]]) oval(u,v+stride,r,r,hide);
+      poly([[-7,-11+stride],[-3,-11+stride],[-2,-7+stride]],gold);
+      oval(0,1,5.8,3.4,deep);oval(5,0,3,2.7,hide);eye(6,-1);
+      for(const h of [-2,2])poly([[6,h],[10+strike,h-2],[9,h],[12,h+1],[8,h+2]],lit);break;
+    case 8: // Centauro arquero
+      legs(9);oval(-3,2,6.4,3.4,hide);poly([[1,2],[0,-4],[3,-7],[6,-3],[4,2]],deep);
+      oval(3,-7,2.9,3.2,lit);eye(4,-7);
+      line(3,-3,8,-3-strike,lit,1.4);line(8,-9,11,-3,hide,1.6);line(11,-3,8,4,hide,1.6);
+      line(8,-9,6-strike,-3,metal,0.5);line(6-strike,-3,8,4,metal,0.5);break;
+    case 9: // Cabra marina de cola enroscada
+      oval(-5,3,4.7,4.8,deep);oval(-5,3,2,2,lit);
+      poly([[-7,4],[-2,5],[1,2],[2,-3],[5,-5],[6,0],[4,5],[0,8],[-6,8]],hide);
+      oval(4,-4,3.7,3.4,lit);poly([[2,-6],[-1,-10],[-2,-13],[1,-11],[4,-6]],gold);
+      poly([[5,-7],[5,-12],[7,-14],[7,-8]],lit);eye(6,-5);line(5,-1,4,2,deep,1.5);break;
+    case 10: // Ánfora flotante, asas abiertas y chorro inferior
+      for(const s of [-1,1]) {oval(s*4,-3,3.5,4.4,lit);oval(s*5,-3,1.7,2.6,ink);}
+      poly([[-4,-9],[4,-9],[3,-6],[5,-3],[4,2],[1,5],[-2,4],[-5,0],[-5,-4],[-3,-6]],hide);
+      line(-4,-8,4,-8,gold,1.5);line(-3,-2,3,-2,lit);
+      for(let i=0;i<3;i++) {line(-1+i,4,i-2+stride,7+i,0x71c9db);p.dot(x+i-2+stride,y+9+i,pale);}break;
+    case 11: // Dos peces nadan en sentidos opuestos
+      for(const s of [-1,1]) {
+        const v=s*(3.7+stride);
+        poly([[-s*4,v],[-s*10,v-3],[-s*8,v],[-s*10,v+3]],lit);
+        oval(s*1.4,v,5.7,2.8,s>0?hide:deep);
+        poly([[-s*2,v-1],[s,v-5],[s*2,v-2]],lit);eye(s*4.6,v-0.4);
+      }break;
   }
-  const crest = boss ? variant % 3 : kind;
-  if (crest === 0) {
-    p.poly([[x - 6, y - 5], [x - 9, y - 9], [x - 8, y - 13], [x - 4, y - 8],
-      [x + 4, y - 8], [x + 8, y - 11], [x + 6, y - 5]], shine, ink);
-  } else if (crest === 1) {
-    p.poly([[x - 5, y - 6], [x - 7, y - 12], [x - 1, y - 9], [x + 2, y - 13], [x + 7, y - 8], [x + 5, y - 5]], element, ink);
-  } else {
-    p.poly([[x - 5, y - 7], [x - 2, y - 12], [x + 4, y - 10], [x + 6, y - 6]], shine, ink);
+  // El equipo secundario distingue el papel sin ocultar la anatomía.
+  if(boss) {
+    const h = -12.3 + 0.65*stride;
+    for(const [u,r] of [[-4,1.2],[0,1.7],[4,1.2]]) poly([[u,h-r],[u+r,h],[u,h+r],[u-r,h]],gold);
+  } else if(role===1) {
+    line(4,5,9,2-strike,metal,1.3);line(8,0,10,4,deep,1.4);
+  } else if(role===2) {
+    const a=phase*0.6;
+    oval(8*Math.cos(a),-5+3*Math.sin(a),1.7,1.7,pale,lit);
   }
-  p.rect(x - 3, y - 5, 7, 3, ink);
-  p.rect(x + 1, y - 4, 3, 1, pale);
-  if (kind === 0) {
-    p.line(x + 5, y + 2, x + 8 + strike, y - 5, ink, 3);
-    p.line(x + 6, y + 1, x + 9 + strike, y - 7, metal);
-    p.dot(x + 8 + strike, y - 7, pale);
-  } else if (kind === 1) {
-    p.line(x + 4, y, x + 10 + strike, y - 1, ink, 3);
-    p.line(x + 4, y, x + 12 + strike, y - 1, shine);
-    p.line(x + 9, y - 5, x + 10, y + 3, element);
-  } else {
-    const orbit = (pose % 4) * Math.PI / 2;
-    p.oval(x + 8 + Math.cos(orbit) * 3, y - 1 + Math.sin(orbit) * 4, 2.5, 2.5, shine, ink);
-    p.dot(x + 8 + Math.cos(orbit) * 3, y - 1 + Math.sin(orbit) * 4, pale);
-  }
-  if (boss) {
-    const trim = [0xebbd82, 0xbac6ab, 0xddb4dc, 0xb1e3e3][row];
-    p.line(x - body + 1, y + 5, x + body - 1, y + 5, trim);
-    p.line(x - body + 3, y + 6, x + 1, y + 8, element);
-    p.dot(x + 2, y - 2, trim);
-  }
-  // Material del peto y junturas visibles a resolución nativa.
-  for (let i=0;i<3;i++) {
-    const sx=x-3+i*1.9, sy=y+0.8+Math.sin(phase+i)*0.42;
-    if(row===0) p.line(sx,sy,sx+1.1,sy-1.5,0xffae65,0.5);
-    if(row===1) p.poly([[sx,sy-1],[sx+1.3,sy-0.5],[sx+0.4,sy+1.5]],shine);
-    if(row===2) p.line(sx-1,sy+1,sx+1,sy-1,0xd2c7ff,0.5);
-    if(row===3) p.oval(sx,sy,1.1,0.75,armor,shine);
-  }
-  if (pose >= 16) p.line(x - 7, y + 4, x + 6, y - 8, pale);
 }
-const biomeOrder = ['fire', 'earth', 'air', 'water'];
-atlas('sprites/enemies.png', 20, 12, (p, pose, index) => creature(p, index % 3, Math.floor(index / 3), pose));
-atlas('sprites/bosses.png', 20, 12, (p, pose, index) => {
-  const sign = ZODIAC_SIGNS[index];
-  creature(p, [0, 0, 1, 2, 0, 2, 1, 0, 1, 0, 2, 2][index], biomeOrder.indexOf(sign.element), pose, true, index);
-});
+atlas('sprites/enemies.png',20,36,(p,pose,row)=>zodiacBeast(p,Math.floor(row/3),pose,row%3));
+atlas('sprites/bosses.png',20,12,(p,pose,sign)=>zodiacBeast(p,sign,pose,0,true));
 
 function shard(p, x, y, radius, color, highlight, skew = 0) {
   p.poly([[x - radius, y], [x + skew, y - radius * 0.62], [x + radius, y], [x - skew, y + radius * 0.62]], color);
@@ -395,7 +369,61 @@ const stonePalettes = [
   [0x2a293b, 0x434963, 0x878ba6, 0x424e71, 0x99b8ed],
   [0x21323c, 0x365363, 0x7099a0, 0x255363, 0x65b5c3],
 ];
-atlas('tilesets/gothic_dungeon_tileset.png', 10, 4, (p, tile, biome) => {
+// La máscara conecta las cornisas entre celdas. La cara vertical solo
+// aparece bajo un borde libre, también en los obstáculos del centro.
+function drawWall(p, biome, mask, variant) {
+  const [base,top,edge,face] = [
+    [0x2e2930,0x655554,0xb19380,0x493c3f],
+    [0x33372f,0x69715e,0xb5b296,0x474d42],
+    [0x313440,0x727a89,0xbfc6c8,0x495261],
+    [0x283a40,0x586e72,0x9fb8b6,0x39545a],
+  ][biome];
+  const north = mask&1, east = mask&2, south = mask&4, west = mask&8;
+  const left = west ? 0 : 1.5, right = east ? 32 : 30.5;
+  const back = north ? 0 : 1.5, front = south ? 32 : 24;
+  p.rect(0,0,32,32,ink);
+  p.rect(left,back,right-left,32-back,face);
+  p.rect(left,back,right-left,front-back,top);
+  const seam=blend(top,base,0.62), glint=blend(top,edge,0.34);
+  // Dos hiladas desplazadas. Las juntas tienen grosor suficiente al jugar
+  // en una ventana de 960 px; los cantos interiores son más suaves.
+  for(const [i,y] of [0,11,22].entries()) {
+    if(y>=front-1) continue;
+    const high = Math.max(back,y), low = Math.min(front,y+11);
+    const joint = 4+(variant*7+i*11+biome*3)%22;
+    for(const [j,[a,b]] of [[left,joint],[joint,right]].entries()) {
+      const slab=blend(top, j===i%2?edge:base,0.09 + variant*0.025);
+      p.rect(a,high,b-a,low-high,slab);
+      p.rect(a,high,b-a,1,glint);
+    }
+    p.rect(joint-0.5,high,1,low-high,seam);
+    p.rect(left,low-1,right-left,1,seam);
+    if(low-high>5){
+      const u=left+3+(variant+i*7)%11, v=high+3;
+      if(biome===0) p.poly([[u,v],[u+5,v-1],[u+8,v],[u+3,v+1.4]],seam,null);
+      if(biome===1) {p.oval(u,v,2.5,1.3,0x626b50);p.oval(u+2,v+1,2,1,0x798265);}
+      if(biome===2) p.line(u,v+2,u+6,v-1,glint,1);
+      if(biome===3) {p.line(u,v,u+3,v+1,glint);p.line(u+3,v+1,u+6,v,glint);}
+    }
+  }
+  if(!north) p.rect(left,back,right-left,1,edge);
+  if(!west) p.rect(left,back,1,front-back,glint);
+  if(!east) p.rect(right-1,back,1,front-back,base);
+  if(!south) {
+    p.rect(left,front-1.5,right-left,1.5,edge);
+    p.rect(left,front,right-left,1,base);
+    const joint=7+variant*7;
+    p.line(joint,front+1,joint,29,base);
+    p.rect(left,30,right-left,2,base);
+  }
+}
+
+atlas('tilesets/gothic_dungeon_tileset.png', 58, 4, (p, tile, biome) => {
+  if (tile >= 10 || tile === 2) {
+    const variant = Math.max(0,tile-10);
+    drawWall(p,biome,variant % 16, Math.floor(variant / 16));
+    return;
+  }
   const [floor, dark, trim, terrain, energy] = stonePalettes[biome];
   const seam = blend(floor, ink, 0.5);
   const dust = blend(floor, trim, 0.28);
@@ -420,41 +448,6 @@ atlas('tilesets/gothic_dungeon_tileset.png', 10, 4, (p, tile, biome) => {
     if(biome===1) {p.line(x,y,x+4,y+2,tint,0.5);p.line(x+2,y+1,x+3,y-0.5,tint,0.5);}
     if(biome===2) p.line(x,y,x+4,y-3,tint,0.5);
     if(biome===3) {p.line(x,y,x+2,y+0.5,tint,0.5);p.line(x+2,y+0.5,x+4,y-0.5,tint,0.5);}
-  }
-  if (tile === 2) {
-    p.rect(0, 0, 32, 25, dark);
-    p.rect(1, 1, 30, 1, trim);
-    p.rect(0, 2, 1, 23, trim);
-    p.rect(0, 25, 32, 3, seam);
-    p.rect(0, 28, 32, 4, ink);
-    if (biome === 0) {
-      // Arcos de basalto con aberturas que dejan ver la fragua.
-      p.poly([[1,22],[1,10],[6,5],[12,5],[15,10],[15,22]],seam,trim);
-      p.poly([[3,21],[3,12],[7,8],[10,8],[13,12],[13,21]],ink);
-      p.poly([[17,22],[17,10],[22,5],[27,5],[30,10],[30,22]],seam,trim);
-      for(const x of [6,10,21,25]) {
-        p.line(x,12,x,20,terrain,1.4);
-        p.line(x,16,x,20,energy,0.5);
-      }
-    } else if (biome === 1) {
-      for(const [x,y,w] of [[1,4,11],[14,3,16],[2,13,17],[21,14,9]]) {
-        p.poly([[x,y+2],[x+2,y],[x+w,y+1],[x+w-1,y+7],[x+2,y+8]],dark,seam);
-        p.line(x+2,y+1,x+w-1,y+2,trim,0.5);
-      }
-      p.line(18,1,13,11,energy,0.8);p.line(13,11,16,16,terrain);
-    } else if (biome === 2) {
-      for(const x of [3,14,25]) {
-        p.poly([[x,21],[x,5],[x+2,2],[x+4,5],[x+4,21]],trim,seam);
-        p.line(x+2,5,x+2,21,dark,0.7);
-      }
-      p.line(0,22,31,22,trim);
-    } else {
-      for(const x of [4,14,24]) {
-        p.poly([[x-2,7],[x+2,4],[x+6,7],[x+5,15],[x+2,20],[x-1,16]],terrain,seam);
-        p.line(x,8,x+2,6,trim,0.7);p.line(x+2,13,x+2,17,energy,0.5);
-      }
-    }
-    return;
   }
   if (tile >= 8) {
     const phase = tile - 8;

@@ -1,9 +1,10 @@
+import { ZODIAC_SIGNS } from '../data/zodiacData.js';
 import { ENEMY_ARCHETYPES, ENEMY_ELEMENTS } from '../data/enemiesData.js';
 import { primaryElement } from '../data/elementalPowers.js';
 import { affinityColor } from '../systems/GeneticSystem.js';
 
 export class Enemy {
-  constructor(scene, { x, y, element, archetype, difficulty = 1, summoned = false }) {
+  constructor(scene, { x, y, element, archetype, signId, difficulty = 1, summoned = false }) {
     const base = ENEMY_ARCHETYPES[archetype];
     const affinity = ENEMY_ELEMENTS[element] ?? ENEMY_ELEMENTS[primaryElement(element)];
     this.scene = scene;
@@ -23,7 +24,9 @@ export class Enemy {
     this.radius = 7;
     this.alive = true;
     this.summoned = summoned;
-    this.artFrame = (this.frameRow * 3 + base.frame) * 20;
+    this.signId = signId;
+    const signIndex = ZODIAC_SIGNS.findIndex(sign => sign.id === signId);
+    this.artFrame = (signIndex * 3 + base.frame) * 20;
     this.animationTime = scene.random() * 400;
     this.poseRemaining = 0;
     this.sprite = scene.add.image(x, y, 'enemies', this.artFrame).setScale(0.365).setDepth(11);

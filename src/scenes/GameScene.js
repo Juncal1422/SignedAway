@@ -107,8 +107,8 @@ export class GameScene extends Phaser.Scene {
   spawnRoom() {
     const element = this.floor.element;
     const difficulty = 1.22 + 0.26 * this.floorIndex;
+    const signs = HYBRID_BOSS_SIGNS[element] ?? ZODIAC_SIGNS.filter((sign) => sign.element === primaryElement(element)).map((sign) => sign.id);
     if (this.room.kind === 'boss') {
-      const signs = HYBRID_BOSS_SIGNS[element] ?? ZODIAC_SIGNS.filter((sign) => sign.element === primaryElement(element)).map((sign) => sign.id);
       const signId = signs[Math.floor(this.random() * signs.length)];
       this.boss = new Boss(this, { ...ROOM_CENTER, element, difficulty, signId });
       this.encounteredBosses.push({
@@ -128,13 +128,14 @@ export class GameScene extends Phaser.Scene {
       air: ['ranged', 'melee', 'ranged', 'elemental'],
       water: ['elemental', 'ranged', 'melee', 'elemental'],
     };
+    const firstSign = Math.floor(this.random() * signs.length);
     const pack = packs[this.floor.biome];
     const count = Math.min(6, 3 + this.floorIndex + Number(this.random() < 0.38));
     const firstArchetype = Math.floor(this.random() * pack.length);
     for (let index = 0; index < Math.min(count, positions.length); index++) {
       const position = positions.splice(Math.floor(this.random() * positions.length), 1)[0];
       const archetype = pack[(firstArchetype + index) % pack.length];
-      this.enemies.push(new Enemy(this, { ...position, element, archetype, difficulty }));
+      this.enemies.push(new Enemy(this, { ...position, element, archetype, difficulty, signId: signs[(firstSign + index) % signs.length] }));
     }
   }
 
@@ -353,7 +354,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   dashTrail(player) {
-    const ghost = this.add.image(player.x, player.y, 'player', player.sprite.frame.name).setFlipX(player.sprite.flipX).setScale(0.37).setAlpha(0.43).setDepth(9);
+    const ghost = this.add.image(player.x, player.y, player.art, player.sprite.frame.name).setFlipX(player.sprite.flipX).setScale(0.37).setAlpha(0.43).setDepth(9);
     if (this.canTint) ghost.setTint(player.color);
     this.fade(ghost, 135, 0.49);
   }
@@ -481,7 +482,7 @@ export class GameScene extends Phaser.Scene {
     const position = positions.find(({ x, y }) => !this.blocked(x, y, 8)
       && this.enemies.every((enemy) => !enemy.alive || Math.hypot(enemy.x - x, enemy.y - y) > 28)
       && Math.hypot(this.player.x - x, this.player.y - y) > 36);
-    if (position) this.enemies.push(new Enemy(this, { ...position, element: boss.element, archetype, summoned: true }));
+    if (position) this.enemies.push(new Enemy(this, { ...position, element: boss.element, signId: boss.signId, archetype, summoned: true }));
   }
 
   chainDamage(source, damage, count, color) {

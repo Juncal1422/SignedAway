@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { ZODIAC_SIGNS } from '../data/zodiacData.js';
 import { configureCamera } from './UIScene.js';
 
 // Las rutas relativas del build conservan el punto de entrada en GitHub Pages.
@@ -94,19 +93,6 @@ export class BootScene extends Phaser.Scene {
       this.add.bitmapText(240, 156, 'pixel-font', this.loadErrors.join(' ').toUpperCase(), 8).setOrigin(0.5);
       return;
     }
-    const animations = {
-      idle: [0, 9, 10, -1], walk: [10, 25, 26, -1], attack: [26, 35, 48, 0],
-      dash: [36, 43, 56, 0], hurt: [44, 49, 26, 0], slash: [50, 59, 48, 0],
-    };
-    ZODIAC_SIGNS.forEach((sign, index) => {
-      for (const [pose, [start, end, frameRate, repeat]] of Object.entries(animations)) {
-        this.anims.create({
-          key: `${sign.id}-${pose}`,
-          frames: this.anims.generateFrameNumbers('player', { start: index * 60 + start, end: index * 60 + end }),
-          frameRate, repeat,
-        });
-      }
-    });
     const texture = this.textures.createCanvas('element-glow', 48, 48);
     const context = texture.getContext();
     const gradient = context.createRadialGradient(24, 24, 0, 24, 24, 24);

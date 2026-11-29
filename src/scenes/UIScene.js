@@ -79,7 +79,7 @@ export class UIScene extends Phaser.Scene {
     this.sheetButton = button(this, 362, 266, 78, 'FICHA / TAB', () => world.toggleCharacter(), { height: 19 });
     this.renderFloor();
     const build = world.build;
-    this.showNotice(`ATAQUE DE ${ZODIAC_BY_ID[build.basicSignId].name.toUpperCase()}${build.hybridId ? " / " + ZONES[build.hybridId].name.toUpperCase() : ""}`, ink.gold);
+    this.showNotice(`${build.spell.name.toUpperCase()}${build.hybridId ? " / " + ZONES[build.hybridId].name.toUpperCase() : ""}`, ink.gold);
   }
 
   renderFloor() {
@@ -184,7 +184,7 @@ export class UIScene extends Phaser.Scene {
       const affinity = build.affinity.damageScale ?? 1;
       const damage = Math.round(spell.damage * affinity * 10) / 10;
       const lines = [
-        [101, `${ZODIAC_BY_ID[build.signId].name} / ATAQUE DE ${ZODIAC_BY_ID[build.basicSignId].name}`, ink.gold],
+        [101, `${ZODIAC_BY_ID[build.signId].name} / HERENCIA: ${ZODIAC_BY_ID[build.basicSignId].name}`, ink.gold],
         [119, `VIDA ${Math.ceil(player.health)} DE ${stats.maxHealth}   VELOCIDAD ${stats.moveSpeed}`],
         [135, `DASH ${stats.dashCooldown} MS   ATAQUE CADA ${spell.cooldown} MS`],
         [153, spell.name, player.color],

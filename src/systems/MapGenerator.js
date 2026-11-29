@@ -136,10 +136,16 @@ function softenTint(color) {
 export function createRoomRenderer(scene, room, element) {
   const sprites = [];
   const biome = primaryElement(element);
-  const atlasOffset = BIOME_ART.indexOf(biome) * 10;
+  const atlasOffset = BIOME_ART.indexOf(biome) * 58;
   const baseTint = POWER_BY_ID[element] ? softenTint(POWER_BY_ID[element].color) : 0xffffff;
   room.tiles.forEach((row, y) => row.forEach((frame, x) => {
-    const sprite = scene.add.image(ROOM_LEFT + TILE_SIZE * (x + 0.5), ROOM_TOP + TILE_SIZE * (y + 0.5), 'tiles', atlasOffset + frame)
+    let art = frame;
+    if (frame === 2) {
+      const joined = (dx,dy) => room.tiles[y+dy]?.[x+dx] === 2;
+      const mask = Number(joined(0,-1)) + 2*joined(1,0) + 4*joined(0,1) + 8*joined(-1,0);
+      art = 10 + mask + 16*((x + 2*y + room.decorationSeed % 3) % 3);
+    }
+    const sprite = scene.add.image(ROOM_LEFT + TILE_SIZE * (x + 0.5), ROOM_TOP + TILE_SIZE * (y + 0.5), 'tiles', atlasOffset + art)
       .setDisplaySize(TILE_SIZE, TILE_SIZE);
     sprites.push({ sprite, frame });
   }));

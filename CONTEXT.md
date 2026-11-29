@@ -108,11 +108,11 @@ matrices o en la paleta del generador.
 
 | Archivo en `public/assets/` | Disposición |
 | --- | --- |
-| `sprites/player.png` | 60 poses de 64×64 por signo. Reposo 0–9, carrera 10–25, lanzamiento 26–35, dash 36–43, daño 44–49 y tajo 50–59 |
-| `sprites/enemies.png` | Veinte poses de 64×64 por variante. Filas en orden de bioma y arquetipo |
+| `sprites/player.png` | Ocho filas desde el este en sentido horario. 60 poses de 64×64 por orientación y paleta por signo. Reposo 0–9, carrera 10–25, lanzamiento 26–35, dash 36–43, daño 44–49 y tajo 50–59 |
+| `sprites/enemies.png` | Veinte poses de 64×64 por variante. Tres filas por signo en orden zodiacal, una por arquetipo |
 | `sprites/bosses.png` | Veinte poses de 64×64 por jefe, filas en orden zodiacal |
 | `sprites/projectiles.png` | Ocho fases de 64×64 por fila. 16 perfiles hostiles, 12 del jugador y 12 de jefe |
-| `tilesets/gothic_dungeon_tileset.png` | Diez tiles de 64×64 por bioma. Suelos 0–1, muro 2, grieta 3, altar 4, arco 5, escombro 6, pavimento ritual 7 y terreno animado 8–9 |
+| `tilesets/gothic_dungeon_tileset.png` | 58 tiles de 64×64 por bioma. Suelos 0–1, muro 2, grieta 3, altar 4, arco 5, escombro 6, pavimento ritual 7 y terreno animado 8–9 y muros conectados 10–57 (16 máscaras en tres variantes) |
 | `ui/panel_nineslice.png`, `ui/button_nineslice.png` | Marcos de 64×64 con márgenes de 6 px |
 | `ui/icons_zodiac.png` | Doce frames de 64×64 en orden zodiacal |
 
