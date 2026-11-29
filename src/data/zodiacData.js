@@ -207,7 +207,7 @@ export const SPELL_DESCRIPTIONS = {
   firebolt: 'Proyectil recto hasta un muro.',
   quake: 'Agrieta el suelo alrededor de ti. Aturde durante 0,5s.',
   stonewave: 'Onda lenta que atraviesa enemigos hasta un muro.',
-  lunge: 'Avanza medio dash. Daña, empuja y aturde durante 1s.',
+  lunge: 'Avanza, daña, empuja y aturde durante 1s.',
   clone: 'Envía un clon al enemigo más cercano.',
   explosive: 'Proyectil que estalla con daño reducido en área.',
   windwave: 'Onda rápida de daño reducido que atraviesa y empuja.',
