@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { ELEMENTS, ZODIAC_SIGNS } from '../src/data/zodiacData.js';
+import { PLAYER_COLUMNS, PLAYER_FACING_FRAMES } from '../src/art/playerFrames.js';
 
 const output = fileURLToPath(new URL('../public/assets/', import.meta.url));
 const force = process.argv.includes('--force');
@@ -105,47 +106,57 @@ function atlas(name, columns, rows, draw) {
   save(name, image);
 }
 
-atlas('sprites/player.png', 60, 8, (p, frame, facing) => {
+atlas('sprites/player.png', PLAYER_COLUMNS, 16, (p, column, row) => {
+  const facing = Math.floor(row / 2);
+  const frame = (row * PLAYER_COLUMNS + column) % PLAYER_FACING_FRAMES;
   // Proyección de la zancada y las extremidades sobre dos ejes del suelo.
   const angle = facing * TAU / 8, dx = Math.cos(angle), dy = Math.sin(angle);
   const walk = frame >= 10 && frame < 26, dash = frame >= 36 && frame < 44;
-  const hurt = frame >= 44 && frame < 50, slash = frame >= 50, cast = frame >= 26 && frame < 36;
-  const phase = (walk ? (frame-10)/16 : frame/10) * TAU;
+  const hurt = frame >= 44 && frame < 50, slash = frame >= 50 && frame < 60, cast = frame >= 26 && frame < 36;
+  const lunge = frame >= 60 && frame < 72;
+  const kickback = frame >= 72 && frame < 84;
+  const stomp = frame >= 84;
+  const phase = (walk ? (frame - 10) / 16 : frame / 10) * TAU;
+  const motion = (lunge || kickback || stomp) ? (frame % 12) / 11 : 0;
+  const drive = Math.sin(motion * Math.PI);
   const swing = walk ? Math.sin(phase) : 0;
   const recoil = hurt ? -2.3 * Math.sin((frame-43)*Math.PI/7) : 0;
-  const thrust = dash ? 3.2*Math.sin((frame-35)*Math.PI/9) : recoil;
-  const lean = dash ? 6.4 : walk ? 3.2 : 0;
-  const cx = 16 + dx*thrust, cy = 14 + dy*thrust*0.65 + (walk ? -Math.abs(Math.cos(phase)) : 0.35*Math.sin(phase));
+  const thrust = dash ? 3.4*Math.sin((frame-35)*Math.PI/9) : lunge ? 3*drive : kickback ? -2.3*drive : recoil;
+  const lean = dash ? 11 : walk ? 8.5 + Math.cos(phase*2)*1.35 : lunge ? 11*drive : kickback ? -9*drive : stomp ? 2*drive : 0;
+  const lift = walk ? -1.7*Math.abs(Math.cos(phase)) : stomp ? -2.6*drive : dash ? -1.4 : 0.35*Math.sin(phase);
+  const cx = 16 + dx*(thrust-0.2*lean), cy = 14.6 + dy*thrust*0.65 + lift;
   const point = (side,forward,height) => {
-    const tilt = Math.max(0,(12-height)/22)*lean;
+    const tilt = Math.max(0,(12-height)/20)*lean;
     return [cx - side*dy + (forward+tilt)*dx, cy + (side*dx + (forward+tilt)*dy)*0.55 + height];
   };
   const poly = (points,color) => p.poly(points.map(args => point(...args)),color,ink);
   const cloth=0xc47c6a, dark=0x71495b, light=0xf2c3a0;
   const sides = dx >= 0 ? [-1,1] : [1,-1];
   for (const side of sides) {
-    const stride = side*swing*4;
+    const extension = dash ? 3.9 : lunge ? 6*drive : kickback ? -4*drive : 0;
+    const stride = side*(swing*6.6+extension);
     const knee = point(side*2,stride*0.55,7.8);
-    const footHeight = 12-Math.max(0,side*swing)*2.4;
+    const footHeight = 12-Math.max(0,side*swing)*4-(side>0 && stomp ? 3*drive : 0);
     const foot = point(side*2,stride,footHeight);
     p.line(...point(side,0,4),...knee,0x514d63,2.5);
     p.line(...knee,...foot,ink,2.2);
     p.line(...foot,...point(side*2,stride+1.5,footHeight),0x75675f,1.4);
   }
   const cape = () => {
-    const wind = (dash ? 6 : 2) + Math.sin(phase)*0.9;
-    poly([[-3,-1,-3],[3,-1,-3],[4,-wind,6],[2,-wind-2,9],[-1,-wind,7.8],[-4,-wind-1,8]],dark);
+    const wind = (dash ? 9 : walk ? 5 : lunge ? 7*drive : kickback ? -4*drive : 2) + Math.sin(phase)*1.7;
+    poly([[-3,-1,-3],[3,-1,-3],[4,-wind,4],[2,-wind-2,8+Math.sin(phase)*2],[-1,-wind,7.8],[-4,-wind-1,8]],dark);
     p.line(...point(-2,-1,-2),...point(-3,-wind,6.5),cloth,1.3);
     p.line(...point(0,-2,0),...point(1,-wind-1,7),light,0.5);
   };
   if (dy>=0) cape();
   const [bodyX,bodyY] = point(0,0,1);
-  p.oval(bodyX,bodyY,3.5+Math.abs(dy),5.2,cloth,ink);
+  p.oval(bodyX,bodyY,3.4+Math.abs(dy),4.3,cloth,ink);
+  poly([[-3,-1,-3],[3,-1,-3],[3,1,3],[-3,1,3]],cloth);
   p.line(...point(-3,1.2,3),...point(3,1.2,3),0x685347,1.2);
   const progress = slash ? (frame-50)/9 : cast ? (frame-26)/9 : 0;
   for(const side of sides) {
-    const lead = side===1 && (cast||slash);
-    const hand = point(side*(lead ? 3+Math.cos(progress*Math.PI)*2 : 3),lead ? 2+5*Math.sin(progress*Math.PI) : -side*swing*2,lead ? 0 : 3);
+    const lead = side===1 && (cast||slash||lunge||kickback);
+    const hand = point(side*(lead ? 3+Math.cos(progress*Math.PI)*2 : 3),lead ? (lunge ? 3+6*drive : kickback ? 5-4*drive : 2+5*Math.sin(progress*Math.PI)) : -side*swing*4.2,lead ? -drive*2 : 3);
     p.line(...point(side*2,0,-2),...hand,dark,2.1);
     p.oval(...hand,1.1,1.2,skin);
     if(lead && slash) {

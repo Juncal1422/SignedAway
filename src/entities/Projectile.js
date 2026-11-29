@@ -1,3 +1,5 @@
+import { attackAppearance, drawMotif } from '../art/attackEffects.js';
+import { PLAYER_FACING_FRAMES } from '../art/playerFrames.js';
 // Un proyectil es también un volumen persistente o instantáneo. Solo los
 // proyectiles móviles comprueban bloqueo contra muros. Los daños periódicos
 // conservan un reloj por objetivo para evitar el daño por fotograma.
@@ -10,6 +12,7 @@ export class Projectile {
     this.angleRadians = options.angle ?? 0;
     this.speed = options.speed ?? 0;
     this.spell = options.spell;
+    this.look = this.hostile || !this.owner?.build ? null : attackAppearance(this.owner.build);
     this.target = options.target;
     this.delay = options.delay ?? 0;
     this.swings = 0;
@@ -30,20 +33,19 @@ export class Projectile {
     this.hitTimes = new Map();
     this.age = 0;
     this.active = true;
-    this.returning = false;
     this.isMobile = this.speed > 0;
     this.sprite = scene.add.image(options.x, options.y, 'projectiles', this.frame * 8)
       .setDepth(this.hostile ? 8 : 10)
       .setScale(this.hostile ? 0.285 : 0.35);
     this.sprite.setRotation(this.angleRadians);
-    if (this.kind === 'clone') this.sprite.setTexture(this.owner.art, this.owner.facing*60).setRotation(0).setAlpha(0.64);
+    if (this.kind === 'clone') this.sprite.setTexture(this.owner.art, this.owner.facing*PLAYER_FACING_FRAMES).setRotation(0).setAlpha(0.64);
     if (scene.canTint && this.owner?.build?.hybridId && !this.hostile) this.sprite.setTint(this.color);
     if (scene.canTint && this.hostile) this.sprite.setTint(0xffb0ac);
     if (this.hostile && this.owner?.signFrame !== undefined) {
       this.sigil = scene.add.image(options.x, options.y, 'zodiac', this.owner.signFrame)
         .setDisplaySize(this.isMobile ? 8 : 13, this.isMobile ? 8 : 13).setDepth(9);
     }
-    this.wake = this.isMobile ? scene.add.graphics().setDepth(7) : null;
+    this.wake = this.isMobile || this.kind === 'clone' ? scene.add.graphics().setDepth(9) : null;
     this.glow = scene.add.image(options.x, options.y, 'element-glow')
       .setDepth(3).setBlendMode(1).setAlpha(this.hostile ? 0.28 : 0.58);
     if (scene.canTint) this.glow.setTint(this.color);
@@ -67,9 +69,22 @@ export class Projectile {
     this.wake.lineStyle(1, color, 0.58).lineBetween(x - vx * 4, y - vy * 4, x - vx * length, y - vy * length);
     if (this.hostile) {
       this.wake.lineStyle(0.8, color, 0.95).strokeCircle(x, y, 5);
-    } else if (length > 11) {
-      const offset = pose % 2 ? 2 : -2;
-      this.wake.fillStyle(color, 0.6).fillRect(x - vx * length - vy * offset, y - vy * length + vx * offset, 1.5, 1.5);
+    } else if (this.look) {
+      const { motif, core, inherited, accent } = this.look;
+      const radius = this.kind.endsWith('wave') ? 6 : (inherited ? 4.5 : 3.2);
+      this.wake.lineStyle(2.4, color, 0.68).lineBetween(x, y, x-vx*length, y-vy*length);
+      this.wake.lineStyle(1, core, 0.9).lineBetween(x+vx*3, y+vy*3, x-vx*length*0.7, y-vy*length*0.7);
+      for (let i = 0; i < (inherited ? 5 : 3); i++) {
+        const distance = i * 3.2 + pose * 0.24;
+        const rise = Math.sin(i*1.6 + this.age/48) * radius;
+        drawMotif(this.wake, motif, x-vx*distance-vy*rise, y-vy*distance+vx*rise,
+          this.angleRadians + i * 0.28, 2.7-i*0.26, i%2 ? core : color, 0.88-i*0.12);
+      }
+      if (inherited) drawMotif(this.wake, accent, x+vx*4, y+vy*4, this.angleRadians, 4.5, core, 0.82);
+      if ((inherited && accent === 'orbit') || this.kind === 'explosive') {
+        this.wake.lineStyle(1, core, 0.66).beginPath()
+          .arc(x, y, radius+1, this.age/48, this.age/48+3.4).strokePath();
+      }
     }
   }
 
@@ -119,6 +134,7 @@ export class Projectile {
     const bonus = this.affinity.chaos && this.scene.random() < this.affinity.chaos ? 1.5 : 1;
     if (!target.takeDamage(this.damage * bonus)) return false;
     this.scene.spark(target.x, target.y, this.color);
+    if (this.look) this.scene.attackImpact(target.x, target.y, this.angleRadians, this.color, this.look);
     if (this.hostile) return true;
     const spell = this.spell;
     if (this.affinity.burn && target.alive) target.applyBurn(this.damage * this.affinity.burn);
@@ -152,15 +168,16 @@ export class Projectile {
       return;
     }
     const angle = Math.atan2(enemy.y - this.y, enemy.x - this.x);
+    this.angleRadians = angle;
     const gap = Math.hypot(enemy.x - this.x, enemy.y - this.y);
     const facing = (Math.round(angle / (Math.PI / 4)) + 8) % 8;
     if (gap > 15) {
       const distance = Math.min(gap-13, delta*0.6);
       this.sprite.setPosition(this.x + Math.cos(angle)*distance, this.y + Math.sin(angle)*distance);
-      this.sprite.setFrame(facing*60 + 10 + Math.floor(this.age/32)%16);
+      this.sprite.setFrame(facing*PLAYER_FACING_FRAMES + 10 + Math.floor(this.age/32)%16);
       return;
     }
-    this.sprite.setFrame(facing*60 + 50 + Math.min(9, Math.floor((this.age-(this.lastSwing ?? this.age))/12)));
+    this.sprite.setFrame(facing*PLAYER_FACING_FRAMES + 50 + Math.min(9, Math.floor((this.age-(this.lastSwing ?? this.age))/12)));
     if (this.age < (this.nextSwing ?? 0)) return;
     this.lastSwing = this.age;
     this.nextSwing = this.age+120;
@@ -214,6 +231,7 @@ export class Projectile {
       }
     } else {
       const progress = Math.min(1, this.age / this.lifetime);
+      const { core, motif, inherited, accent } = this.look;
       const alpha = 1-progress*0.85;
       const reach = radius * (0.45 + 0.55 * Math.min(1, progress*2.4));
       if (this.kind === 'spear' || this.kind === 'claw') {
@@ -222,8 +240,9 @@ export class Projectile {
           const a = this.angleRadians + offset*(1-progress);
           const x = this.x+Math.cos(a)*reach, y = this.y+Math.sin(a)*reach;
           this.zone.lineStyle(4,this.color,alpha).lineBetween(this.x,this.y,x,y);
-          this.zone.lineStyle(1,0xffedd6,alpha).lineBetween(this.x,this.y,x,y);
+          this.zone.lineStyle(1,core,alpha).lineBetween(this.x,this.y,x,y);
           this.zone.lineStyle(1.5,this.color,alpha).beginPath().arc(this.x,this.y,Math.max(1,reach-3),a-0.19,a+0.19).strokePath();
+          drawMotif(this.zone, motif, x, y, a, 5, core, alpha);
         }
       } else {
         const cracks = this.kind === 'quake', flames = this.kind === 'blaze' || this.kind === 'burst';
@@ -237,10 +256,11 @@ export class Projectile {
               .lineTo(this.x+c*r*0.48-s*3,this.y+s*r*0.48+c*3).lineTo(x,y).strokePath();
           } else if (flames) {
             this.zone.fillStyle(this.color,alpha).fillTriangle(x-s*3,y+c*3,x+s*3,y-c*3,x+c*5,y+s*5-4);
-            this.zone.fillStyle(0xffebba,alpha).fillCircle(x,y,1.2);
+            this.zone.fillStyle(core,alpha).fillCircle(x,y,1.2);
           } else {
             this.zone.lineStyle(1.5,this.color,alpha).lineBetween(x-c*5,y-s*5,x,y);
           }
+          if (inherited || i%2 === 0) drawMotif(this.zone, i%2 ? accent : motif, x, y, a, 2+i%2, core, alpha);
         }
       }
     }

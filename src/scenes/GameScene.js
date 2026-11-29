@@ -1,3 +1,4 @@
+import { attackAppearance, drawMotif } from '../art/attackEffects.js';
 import { configureCamera, label } from './UIScene.js';
 import Phaser from 'phaser';
 import { primaryElement, POWER_BY_ID } from '../data/elementalPowers.js';
@@ -351,6 +352,45 @@ export class GameScene extends Phaser.Scene {
         .fillRect(Math.round(Math.cos(angle) * 7), Math.round(Math.sin(angle) * 7), 2, 2);
     }
     this.fade(particles, 140, 1.45);
+  }
+
+  attackFlash(player, angle) {
+    const { kind } = player.spell;
+    const look = attackAppearance(player.build);
+    const around = kind === 'quake' || kind === 'blaze' || kind === 'clone';
+    const x = player.x + (around ? 0 : Math.cos(angle)*8);
+    const y = player.y + (around ? 0 : Math.sin(angle)*8);
+    const mark = this.add.graphics({ x, y }).setDepth(16);
+    for (let i=0; i<7; i++) {
+      const ray = around ? i*Math.PI*2/7 : angle+(i-3)*0.28;
+      const radius = 4 + i%3*2;
+      drawMotif(mark, look.inherited && i%2 ? look.accent : look.motif, Math.cos(ray)*radius, Math.sin(ray)*radius, ray,
+        3.5, i%2 ? look.core : player.color, 0.92);
+    }
+    this.fade(mark, around ? 300 : 150, around ? 2.4 : 1.7);
+  }
+
+  attackImpact(x, y, angle, color, { motif, core, accent, inherited }) {
+    const mark = this.add.graphics({ x, y }).setDepth(16);
+    for (let index=0; index<(inherited ? 7 : 4); index++) {
+      const ray = angle + index*2.4;
+      drawMotif(mark, inherited && index%2 ? accent : motif, Math.cos(ray)*6, Math.sin(ray)*6, ray, 3,
+        index%2 ? color : core, 0.84);
+    }
+    this.fade(mark, 210, 1.85);
+  }
+
+  attackTrail(player, angle, forward) {
+    this.dashTrail(player);
+    const mark = this.add.graphics({ x: player.x, y: player.y+5 }).setDepth(8);
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    const { motif, core } = attackAppearance(player.build);
+    for (const side of [-1,1]) {
+      const x = -dx*7-dy*side*5, y = -dy*7+dx*side*5;
+      mark.lineStyle(forward ? 1.5 : 1, player.color, 0.8).lineBetween(x,y,x-dx*8,y-dy*8);
+      drawMotif(mark, motif, x, y, angle+side*0.35, 4, core, 0.9);
+    }
+    this.fade(mark, forward ? 145 : 205, 1.5);
   }
 
   dashTrail(player) {

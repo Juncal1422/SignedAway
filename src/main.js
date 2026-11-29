@@ -5,7 +5,7 @@ import { ZodiacSelectScene } from './scenes/ZodiacSelectScene.js';
 import { GameScene } from './scenes/GameScene.js';
 import { UIScene } from './scenes/UIScene.js';
 
-// Las cámaras dibujan el espacio lógico a 4× para mostrar los píxeles de 34×32.
+// Las cámaras dibujan el espacio lógico a 4× para mostrar los píxeles de 64×64.
 // FIT adapta el canvas al viewport. Phaser AUTO permite arrancar sin WebGL.
 new Phaser.Game({
   type: Phaser.AUTO,

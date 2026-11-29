@@ -37,24 +37,22 @@ la URL de publicación para mantener el mismo origen del guardado.
 
 ## Lanzador portátil y build web
 
-Abre `SignedAway.html` con doble clic. Puedes descargar solo ese HTML
-para probar el build de `main` desde GitHub. El lanzador carga el
-paquete de GitHub Raw por el SHA de la rama y funciona sin GitHub Pages.
-Si GitHub no responde, una copia completa del repositorio puede usar
-`launcher/signed-away.js` sin conexión. Abrir el `index.html` de la raíz
-por `file://` lleva al mismo lanzador.
+Abre `SignedAway.html` con doble clic. Cada push a `main` ejecuta el flujo
+**Actualizar lanzador portátil** en GitHub Actions. Publica el JS compilado y
+la revisión fuente en `launcher-builds`. Al abrirse, el HTML consulta el SHA
+de `main` y espera la compilación correspondiente. La pestaña muestra qué
+revisión está ejecutando. Si la compilación sigue pendiente, el lanzador indica
+qué revisión anterior ha abierto. GitHub Raw sirve el paquete sin GitHub Pages.
+
+Para actualizar la copia que funciona sin conexión en un checkout local:
 
 ```sh
 npm ci
 npm run build:launcher
 ```
 
-Versiona `launcher/signed-away.js` junto con cada cambio del juego o de
-los PNG para que el lanzador descargado sirva esa versión. El comando
-empaqueta Phaser, los módulos y los PNG en un único script clásico
-comprimido. Mantén la ruta y el formato del paquete para que
-`SignedAway.html` siga sirviendo al cambiar archivos o escenas.
-Los navegadores actuales pueden leerlo con su descompresor integrado.
+El comando empaqueta Phaser, los módulos y los PNG en un script clásico
+comprimido. Abrir `index.html` por `file://` lleva al lanzador portátil.
 
 Para servir la aplicación por HTTP, usa `npm run dev` en desarrollo o
 publica el contenido de `dist/` después de `npm run build`. El build
@@ -102,7 +100,7 @@ matrices o en la paleta del generador.
 
 | Archivo en `public/assets/` | Disposición |
 | --- | --- |
-| `sprites/player.png` | Ocho filas desde el este en sentido horario. 60 poses de 64×64 por orientación y paleta por signo. Reposo 0–9, carrera 10–25, lanzamiento 26–35, dash 36–43, daño 44–49 y tajo 50–59 |
+| `sprites/player.png` | 96 poses de 64×64 por orientación en dos filas de 48. Rangos en `src/art/playerFrames.js`. Incluye carrera, dash, embestida, retroceso y pisotón. |
 | `sprites/enemies.png` | Veinte poses de 64×64 por variante. Tres filas por signo en orden zodiacal, una por arquetipo |
 | `sprites/bosses.png` | Veinte poses de 64×64 por jefe, filas en orden zodiacal |
 | `sprites/projectiles.png` | Ocho fases de 64×64 por fila. 16 perfiles hostiles, 12 del jugador y 12 de jefe |

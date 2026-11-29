@@ -9,6 +9,7 @@ import {
 } from '../systems/MapGenerator.js';
 import { affinityColor } from '../systems/GeneticSystem.js';
 
+import { PLAYER_FACING_FRAMES } from '../art/playerFrames.js';
 import { preparePlayerArt } from '../systems/playerArt.js';
 
 const dashDuration = 120;
@@ -46,7 +47,7 @@ export class Player {
     this.aimAngle = 0;
     this.trailTimer = 0;
     this.sprite = scene.add
-      .sprite(x, y, this.art, this.facing * 60)
+      .sprite(x, y, this.art, this.facing * PLAYER_FACING_FRAMES)
       .setScale(0.37)
       .setDepth(12);
     this.shadow = scene.add
@@ -222,7 +223,7 @@ export class Player {
   }
 
   playAction(pose, duration) {
-    if (pose === 'attack' || pose === 'slash') this.face(this.aimAngle);
+    if (['attack', 'slash', 'lunge', 'kickback', 'stomp'].includes(pose)) this.face(this.aimAngle);
     this.actionTimer = duration;
     this.actionPose = pose;
     this.sprite.play(`${this.art}-${this.facing}-${pose}`);
@@ -233,7 +234,14 @@ export class Player {
     const motion = this.attackMotion;
     const step = Math.min(motion.remaining, delta);
     motion.remaining -= step;
+    const startX = this.x;
+    const startY = this.y;
     this.move(motion.angle, (dashSpeed * step) / 1000);
+    motion.trailTimer -= step;
+    if (motion.trailTimer <= 0 && Math.hypot(this.x-startX, this.y-startY) > 0.5) {
+      this.scene.attackTrail(this, motion.angle, motion.strike);
+      motion.trailTimer = 18;
+    }
     if (motion.strike) this.dashStrike(motion.angle, motion.targets);
     if (!motion.remaining) this.attackMotion = null;
   }
@@ -269,7 +277,7 @@ export class Player {
   cast() {
     if (
       this.attackMotion ||
-      (this.dashRemaining && this.spell.kind === 'lunge')
+      (this.dashRemaining && (this.spell.kind === 'lunge' || this.spell.recoil))
     )
       return;
     const spell = this.spell;
@@ -280,10 +288,11 @@ export class Player {
       !(this.actionPose === 'hurt' && this.actionTimer)
     ) {
       this.playAction(
-        ['claw', 'spear', 'burst'].includes(spell.kind) ? 'slash' : 'attack',
+        spell.kind === 'quake' ? 'stomp' : ['claw', 'spear', 'burst'].includes(spell.kind) ? 'slash' : 'attack',
         210,
       );
     }
+    this.scene.attackFlash(this, aim);
     const shot = {
       owner: this,
       x: this.x,
@@ -304,11 +313,12 @@ export class Player {
       });
     } else if (spell.kind === 'lunge') {
       this.face(aim);
-      this.playAction('dash', dashDuration);
+      this.playAction('lunge', 133);
       this.attackMotion = {
         angle: aim,
         remaining: dashDuration / 2,
         strike: true,
+        trailTimer: 0,
         targets: new Set(),
       };
     } else if (spell.kind === 'clone') {
@@ -339,11 +349,14 @@ export class Player {
         radius: spell.kind.endsWith('wave') ? 7 : 0,
         lifetime: spell.range ? (1000 * spell.range) / spell.speed : Infinity,
       });
-      if (spell.recoil)
+      if (spell.recoil) {
+        this.playAction('kickback', 178);
         this.attackMotion = {
           angle: aim + Math.PI,
           remaining: dashDuration / 2,
+          trailTimer: 0,
         };
+      }
     } else {
       const forward = spell.range ?? 0;
       this.scene.addProjectile({

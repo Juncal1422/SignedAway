@@ -26,13 +26,23 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:launcher
-      - name: Publicar el paquete en main
+      - name: Publicar en launcher-builds
         run: |
-          if git diff --quiet -- launcher/signed-away.js; then
-            exit 0
-          fi
+          source_sha=$(git rev-parse HEAD)
+          printf '{"source":"%s"}\n' "$source_sha" > launcher/revision.json
+          export GIT_INDEX_FILE="$RUNNER_TEMP/launcher-index"
+          git add -f launcher/signed-away.js launcher/revision.json
+          tree=$(git write-tree)
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add launcher/signed-away.js
-          git commit -m 'Actualizar el paquete portátil de Signed Away'
-          git push origin HEAD:main
+          message="Compilar Signed Away desde $source_sha"
+          if git fetch origin refs/heads/launcher-builds; then
+            previous=$(git rev-parse FETCH_HEAD)
+            if [ "$(git rev-parse "$previous^{tree}")" = "$tree" ]; then
+              exit 0
+            fi
+            commit=$(git commit-tree "$tree" -p "$previous" -m "$message")
+          else
+            commit=$(git commit-tree "$tree" -m "$message")
+          fi
+          git push origin "$commit:refs/heads/launcher-builds"
