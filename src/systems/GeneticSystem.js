@@ -7,57 +7,46 @@ export function affinityColor(element) {
   return ALL_ELEMENTS[element].color;
 }
 
-function inheritedAttack(sign, parentSignId, ancestor, powers) {
-  const id = powers.length ? ancestor?.basicSignId ?? parentSignId : sign.id;
-  return ZODIAC_BY_ID[id ?? sign.id];
+// El signo elegido aporta seis puntos. Cada expedición anterior añade fuerza
+// según los pisos superados y la distancia generacional dentro de esta saga.
+export function inheritanceOptions(signId, lineage = []) {
+  const weights = new Map([[signId, 6]]);
+  lineage.forEach((entry, index) => {
+    const age = lineage.length - 1 - index;
+    const strength = (3 + Math.min(4, entry.floors)) / (1 + age);
+    weights.set(entry.signId, (weights.get(entry.signId) ?? 0) + strength);
+  });
+  const total = [...weights.values()].reduce((sum, weight) => sum + weight, 0);
+  const ancestor = lineage.at(-1);
+  return [...weights.entries()].map(([id, weight]) => {
+    const partner = id === signId ? ancestor?.signId : id;
+    const prediction = partner ? predictInheritance(partner, signId, ancestor.powers) : null;
+    const chance = weight / total;
+    const fusionChance = prediction?.hybrid ? 0.5 + 0.5 * chance : 0;
+    return { sign: ZODIAC_BY_ID[id], partner, prediction, chance, fusionChance };
+  }).sort((a, b) => b.chance - a.chance);
 }
 
-function scaleAttack(value, targetBase, sourceBase) {
-  return Math.max(1, Math.round(targetBase * value / sourceBase));
-}
-
-export function createDescendant({ parentSignId = null, ancestor = null, signId, random = Math.random }) {
-  const sign = Object.hasOwn(ZODIAC_BY_ID, signId) ? ZODIAC_BY_ID[signId] : null;
-  if (!sign) throw new RangeError(`Unknown zodiac sign: ${signId}`);
-  const knownPowers = ancestor?.powers ?? [];
-  const inherited = parentSignId ? rollInheritance(parentSignId, signId, random, knownPowers) : {
-    signId, aspectId: null, elements: [sign.element], hybridId: null,
-    stats: { ...sign.stats }, spell: { ...sign.spell },
+export function createDescendant({ signId, lineage = [], random = Math.random }) {
+  const options = inheritanceOptions(signId, lineage);
+  let ticket = random();
+  const donor = options.find(({ chance }) => (ticket -= chance) < 0) ?? options.at(-1);
+  const selected = ZODIAC_BY_ID[signId];
+  const known = lineage.at(-1)?.powers ?? [];
+  const applyVariation = value => Math.max(1, Math.round(value * (0.90 + random() * 0.20)));
+  const inherited = donor.partner ? rollInheritance(donor.partner, signId, random, known, donor.sign.id) : {
+    signId, aspectId: null, elements: [selected.element], hybridId: null,
+    stats: Object.fromEntries(Object.entries(selected.stats).map(([key, value]) => [key, applyVariation(value)])),
+    spell: { ...selected.spell, damage: applyVariation(selected.spell.damage), cooldown: applyVariation(selected.spell.cooldown) },
   };
-  const powers = inherited.hybridId ? [...knownPowers, inherited.hybridId] : [...knownPowers];
-  const basic = inheritedAttack(sign, parentSignId, ancestor, powers);
-  // Tras obtener una afinidad, el ataque anterior viaja con el linaje. Las
-  // nuevas tiradas siguen ajustando su daño y cadencia sin cambiar su forma.
-  if (basic.id !== sign.id) {
-    inherited.spell = {
-      ...basic.spell,
-      damage: scaleAttack(inherited.spell.damage, basic.spell.damage, sign.spell.damage),
-      cooldown: scaleAttack(inherited.spell.cooldown, basic.spell.cooldown, sign.spell.cooldown),
-    };
-  }
+  if (inherited.hybridId && random() >= donor.fusionChance) inherited.hybridId = null;
+  const powers = inherited.hybridId ? [...known, inherited.hybridId] : [...known];
   const affinity = compositeAffinity(powers);
   inherited.spell.cooldown = Math.max(80, Math.round(inherited.spell.cooldown * (affinity.cooldownScale ?? 1)));
   return {
-    ...inherited, parentSignId, powers, affinity,
-    basicSignId: basic.id, attackElement: basic.element,
-    element: inherited.hybridId ?? powers.at(-1) ?? sign.element,
-  };
-}
-
-export function previewDescendant(parentSignId, signId, ancestor) {
-  if (!parentSignId) return null;
-  const sign = ZODIAC_BY_ID[signId];
-  const knownPowers = ancestor?.powers ?? [];
-  const preview = predictInheritance(parentSignId, signId, knownPowers);
-  const powers = preview.hybrid ? [...knownPowers, preview.hybrid.id] : knownPowers;
-  const attack = inheritedAttack(sign, parentSignId, ancestor, powers).spell;
-  const affinity = compositeAffinity(powers);
-  const damage = (value) => Number((scaleAttack(value, attack.damage, sign.spell.damage) * (affinity.damageScale ?? 1)).toFixed(1));
-  const cooldown = (value) => Math.max(80, Math.round(scaleAttack(value, attack.cooldown, sign.spell.cooldown) * (affinity.cooldownScale ?? 1)));
-  return {
-    ...preview, powers, attack, affinity,
-    damageRange: { min: damage(preview.spellRanges.damage.min), max: damage(preview.spellRanges.damage.max) },
-    cooldownRange: { min: cooldown(preview.spellRanges.cooldown.min), max: cooldown(preview.spellRanges.cooldown.max) },
+    ...inherited, parentSignId: lineage.at(-1)?.signId ?? null, powers, affinity,
+    basicSignId: donor.sign.id, attackElement: donor.sign.element,
+    element: inherited.hybridId ?? powers.at(-1) ?? selected.element,
   };
 }
 

@@ -3,7 +3,6 @@ import Phaser from 'phaser';
 import { primaryElement, POWER_BY_ID } from '../data/elementalPowers.js';
 import { ZODIAC_SIGNS } from '../data/zodiacData.js';
 import { HYBRID_BOSS_SIGNS } from '../data/enemiesData.js';
-import { MAX_MODIFIER_STACKS, SPELL_MODIFIERS } from '../data/spellModifiers.js';
 import { unlockFloorReward } from '../systems/GeneticSystem.js';
 import { saveSystem } from '../systems/SaveSystem.js';
 import {
@@ -45,8 +44,6 @@ export class GameScene extends Phaser.Scene {
     this.random = Math.random;
     this.encounteredBosses = [];
     this.player = new Player(this, build, ROOM_CENTER.x, ROOM_CENTER.y);
-    this.level = 1;
-    this.experience = 0;
     this.input.keyboard.addKey('TAB', true).on('down', () => this.toggleCharacter());
     this.input.keyboard.addKey('ESC', true).on('down', () => this.togglePause());
     this.beginFloor();
@@ -86,7 +83,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   get bossUnlocked() { return this.roomsCleared >= this.floor.requiredClears; }
-  get levelCost() { return 2 + Math.floor((this.level - 1) / 5); }
 
   syncDoors() {
     this.roomView.showDoors(this.room.cleared, (direction) =>
@@ -271,33 +267,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.player.heal(Math.ceil(this.player.stats.maxHealth * 0.065));
-    this.experience++;
-    if (this.experience >= this.levelCost) {
-      this.experience -= this.levelCost;
-      this.level++;
-      const choices = this.levelChoices();
-      if (!choices.length) return;
-      this.modal = 'level';
-      this.hud.levelUp(this.level, choices, (id) => {
-        this.player.modifiers[id] = (this.player.modifiers[id] ?? 0) + 1;
-        this.hud.closeModal();
-        this.modal = null;
-      });
-      return;
-    }
-    this.showNotice(this.roomsCleared === this.floor.requiredClears ? 'SELLO DEL JEFE ROTO' : 'SALA DESPEJADA / +1 XP', 0xcfbea7);
-  }
-
-  levelChoices() {
-    const candidates = SPELL_MODIFIERS.filter(({ id }) =>
-      (this.player.modifiers[id] ?? 0) < MAX_MODIFIER_STACKS[id]
-      && (!['fork', 'needle'].includes(id) || this.player.spell.speed || this.player.spell.kind === 'summon')
-      && (id !== 'growth' || this.player.spell.radius || this.player.spell.kind === 'cone'));
-    const choices = [];
-    while (choices.length < 3 && candidates.length) {
-      choices.push(candidates.splice(Math.floor(this.random() * candidates.length), 1)[0].id);
-    }
-    return choices;
+    this.showNotice(this.roomsCleared === this.floor.requiredClears ? 'SELLO DEL JEFE ROTO' : 'SALA DESPEJADA', 0xcfbea7);
   }
 
   toggleCharacter() {
@@ -383,9 +353,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   dashTrail(player) {
-    const ghost = this.add.image(player.x, player.y, 'player', player.sprite.frame.name).setFlipX(player.sprite.flipX).setScale(0.74).setAlpha(0.43).setDepth(9);
+    const ghost = this.add.image(player.x, player.y, 'player', player.sprite.frame.name).setFlipX(player.sprite.flipX).setScale(0.37).setAlpha(0.43).setDepth(9);
     if (this.canTint) ghost.setTint(player.color);
-    this.fade(ghost, 135, 0.98);
+    this.fade(ghost, 135, 0.49);
   }
 
   fade(object, duration, scale) {

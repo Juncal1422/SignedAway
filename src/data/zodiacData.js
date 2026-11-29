@@ -29,12 +29,12 @@ export const ZODIAC_SIGNS = [
   {
     id: 'cancer', name: 'Cáncer', element: 'water', modality: 'cardinal',
     stats: { maxHealth: 113, moveSpeed: 122, dashCooldown: 800 },
-    spell: { name: 'Marea de resguardo', kind: 'pulse', damage: 24, cooldown: 690, range: 56, radius: 52 },
+    spell: { name: 'Marea de resguardo', kind: 'ripple', damage: 24, cooldown: 690, range: 56, radius: 52 },
   },
   {
     id: 'leo', name: 'Leo', element: 'fire', modality: 'fixed',
     stats: { maxHealth: 106, moveSpeed: 126, dashCooldown: 740 },
-    spell: { name: 'Corona solar', kind: 'cone', damage: 35, cooldown: 770, range: 82, spreadDegrees: 58 },
+    spell: { name: 'Corona solar', kind: 'sweep', damage: 35, cooldown: 770, range: 82, spreadDegrees: 145 },
   },
   {
     id: 'virgo', name: 'Virgo', element: 'earth', modality: 'mutable',
@@ -82,8 +82,8 @@ export const SPELL_DESCRIPTIONS = {
   bolt: 'Dispara una brasa veloz en línea recta.',
   shield: 'Levanta un baluarte que bloquea golpes y daña cerca.',
   split: 'Lanza dos filos separados que pueden golpear a la vez.',
-  pulse: 'Libera una marea alrededor del personaje.',
-  cone: 'Quema a los enemigos en un abanico frontal.',
+  ripple: 'Una cresta circular se expande desde tus pies. Solo golpea al pasar.',
+  sweep: 'Una hoja solar recorre un arco frontal de izquierda a derecha.',
   summon: 'Coloca un guardián que dispara a enemigos cercanos.',
   returning: 'El filo vuelve a ti y puede volver a golpear.',
   piercing: 'Una aguja larga atraviesa varios enemigos.',

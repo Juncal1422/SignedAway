@@ -35,7 +35,7 @@ const variableSpellFields = ['damage', 'cooldown', 'speed', 'range', 'radius', '
 
 // Predicción pura para una futura pantalla de selección. Cada intervalo usa los
 // mismos valores que el cálculo final, de modo que previsualizar no gasta RNG.
-export function predictInheritance(parentSignId, selectedSignId, parentPowers = []) {
+export function predictInheritance(parentSignId, selectedSignId, parentPowers = [], attackSignId = selectedSignId) {
   const parent = requireSign(parentSignId);
   const selected = requireSign(selectedSignId);
   const aspect = COMPATIBILITY_TABLE[parent.id][selected.id];
@@ -51,10 +51,11 @@ export function predictInheritance(parentSignId, selectedSignId, parentPowers = 
     field,
     value * (1 - aspect.parentWeight) + parent.stats[field] * aspect.parentWeight,
   ]));
+  const attack = requireSign(attackSignId).spell;
   const spell = {
-    ...selected.spell,
-    damage: selected.spell.damage * aspect.damage,
-    cooldown: selected.spell.cooldown * aspect.cooldown,
+    ...attack,
+    damage: attack.damage * aspect.damage,
+    cooldown: attack.cooldown * aspect.cooldown,
   };
 
   // La cuadratura puede alterar más el alcance, el tamaño o la cadencia sin
@@ -82,8 +83,8 @@ function rollValue(center, variation, random) {
   return Math.max(1, Math.round(center * multiplier));
 }
 
-export function rollInheritance(parentSignId, selectedSignId, random = Math.random, parentPowers = []) {
-  const prediction = predictInheritance(parentSignId, selectedSignId, parentPowers);
+export function rollInheritance(parentSignId, selectedSignId, random = Math.random, parentPowers = [], attackSignId = selectedSignId) {
+  const prediction = predictInheritance(parentSignId, selectedSignId, parentPowers, attackSignId);
   const variation = prediction.aspect.variation;
   const stats = Object.fromEntries(Object.entries(prediction.stats).map(([field, center]) => [
     field, rollValue(center, variation, random),

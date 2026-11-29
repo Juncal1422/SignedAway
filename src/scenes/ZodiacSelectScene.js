@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ZODIAC_SIGNS, ZODIAC_BY_ID, SPELL_DESCRIPTIONS } from '../data/zodiacData.js';
-import { createDescendant, previewDescendant, buildFloorRoute } from '../systems/GeneticSystem.js';
+import { createDescendant, inheritanceOptions, buildFloorRoute } from '../systems/GeneticSystem.js';
 import { saveSystem } from '../systems/SaveSystem.js';
 import { button, configureCamera, frame, ink, label, wrappedLabel, ZONES } from './UIScene.js';
 
@@ -11,11 +11,9 @@ export class ZodiacSelectScene extends Phaser.Scene {
 
   create() {
     configureCamera(this);
-    this.ancestor = saveSystem.ancestor;
     this.parentSignId = saveSystem.progress.pendingAncestor;
     this.signId = this.parentSignId ?? saveSystem.progress.unlockedSigns[0];
-    this.build = null;
-    this.rolls = new Map();
+    this.starting = false;
     this.formula = false;
     this.details = [];
     this.cards = [];
@@ -27,7 +25,7 @@ export class ZodiacSelectScene extends Phaser.Scene {
       const y = 82 + Math.floor(index / 4) * 49;
       const unlocked = saveSystem.progress.unlockedSigns.includes(sign.id);
       const background = frame(this, x, y, 46, 46, 'button');
-      this.add.image(x, y - 5, 'zodiac', index).setScale(0.59).setAlpha(unlocked ? 1 : 0.36);
+      this.add.image(x, y - 5, 'zodiac', index).setScale(0.32).setAlpha(unlocked ? 1 : 0.36);
       label(this, x, y + 13, sign.name, { size: Math.min(6, Math.floor(41 / sign.name.length)), color: unlocked ? ink.white : ink.dim });
       if (unlocked) {
         background.setInteractive({ useHandCursor: true });
@@ -41,14 +39,13 @@ export class ZodiacSelectScene extends Phaser.Scene {
       this.formula = !this.formula;
       this.renderPreview();
     }, { color: ink.muted });
-    this.confirmButton = button(this, 347, 257, 228, this.actionText(), () => this.confirm(), { color: ink.gold });
+    this.confirmButton = button(this, 347, 257, 228, 'EMPEZAR EXPEDICIÓN', () => this.confirm(), { color: ink.gold });
     this.select(this.signId);
   }
 
   select(signId) {
     this.signId = signId;
-    this.build = this.rolls.get(signId) ?? null;
-    this.confirmButton[1].setText(this.actionText());
+    this.optionIndex = 0;
     this.formula = false;
     for (const { background, sign, unlocked } of this.cards) {
       if (unlocked) background.setTint(sign.id === signId ? 0xf6b480 : 0xc9cbd8);
@@ -56,68 +53,50 @@ export class ZodiacSelectScene extends Phaser.Scene {
     this.renderPreview();
   }
 
-  actionText() {
-    if (this.build) return 'ENTRAR EN LA MAZMORRA';
-    return this.parentSignId ? 'TIRAR HERENCIA' : 'CONFIRMAR SIGNO';
-  }
-
   renderPreview() {
-    for (const detail of this.details) detail.destroy();
+    for (const object of this.details) object.destroy();
     this.details = [];
     const sign = ZODIAC_BY_ID[this.signId];
-    const preview = previewDescendant(this.parentSignId, this.signId, this.ancestor);
-    const draw = (x, y, text, options) => this.details.push(label(this, x, y, text, options));
-    const wrap = (y, text, options) => this.details.push(wrappedLabel(this, 340, y, text, 233, options));
-    const parent = ZODIAC_BY_ID[this.parentSignId];
-    const accent = preview?.hybrid?.color ?? ZONES[sign.element].color;
-    const cross = parent ? `${parent.name} + ${sign.name}` : `${sign.name} / ${ZONES[sign.element].name}`;
-    draw(340, 52, cross, { size: Math.min(13, Math.floor(233 / cross.length)), color: accent });
-    draw(340, 69, this.build ? 'RESULTADO DE LA TIRADA' : preview ? 'PREVISIÓN ANTES DE LA TIRADA' : 'ESTADÍSTICAS INICIALES', { color: ink.muted, size: 7 });
+    const lineage = saveSystem.progress.lineage;
+    const options = inheritanceOptions(sign.id, lineage);
+    const option = options[this.optionIndex];
+    const draw = (y, text, size = 8, color = ink.white) =>
+      this.details.push(label(this, 340, y, text, { size, color }));
+    const wrap = (y, text) => this.details.push(wrappedLabel(this, 340, y, text, 235, { size: 7 }));
+    draw(53, sign.name, 15, ZONES[sign.element].color);
+    this.formulaButton[1].setText(this.formula ? 'HERENCIA' : 'CÁLCULO');
     if (this.formula) {
-      if (preview) {
-        const aspect = preview.aspect;
-        const percent = (value) => Math.round(value * 100);
-        draw(340, 93, aspect.name, { size: 12, color: ink.gold });
-        wrap(119, `Atributos: ${percent(1 - aspect.parentWeight)}% del signo elegido + ${percent(aspect.parentWeight)}% del ascendiente. Se usan las bases zodiacales.`, { size: 7 });
-        wrap(163, `Tirada independiente de hasta ${percent(aspect.variation)}% por encima o por debajo. Daño base × ${aspect.damage}. Cadencia base × ${aspect.cooldown}.`.replaceAll('×', 'X'), { size: 7 });
-        wrap(208, aspect.id === 'quincunx' ? 'El quincuncio impide la fusión. Conservas tus poderes.'
-          : aspect.id === 'opposition' ? 'La oposición admite fusiones básicas.' : 'Si existe una receta compatible, se añade al linaje.', { color: ink.muted, size: 7 });
-      } else wrap(135, 'La primera generación usa los valores base del signo. Las tiradas y fusiones empiezan con el primer descendiente.', {});
+      draw(76, 'FUERZA DEL LINAJE', 9, ink.gold);
+      wrap(105, 'Tu elección suma 6 puntos. Cada antepasado aporta 3 más sus pisos superados, dividido por su distancia en generaciones.');
+      wrap(152, 'Los puntos del mismo signo se suman. Su parte del total es la probabilidad de heredar su ataque. La fusión parte del 50% y suma media probabilidad del signo.');
+      const aspect = option.prediction?.aspect;
+      wrap(202, aspect ? `${aspect.name}. El ascendiente aporta ${Math.round(aspect.parentWeight * 100)}% de los atributos. Variación de hasta ${Math.round(aspect.variation * 100)}%.`
+        : 'En la primera generación los atributos, el daño y la cadencia varían hasta un 10%.');
       return;
     }
-
-    const stats = this.build?.stats ?? sign.stats;
-    const attack = this.build?.spell ?? preview?.attack ?? sign.spell;
-    const range = ({ min, max }) => min === max ? min : `${min}-${max}`;
-    const stat = (key) => preview && !this.build ? range(preview.statRanges[key]) : stats[key];
-    const damage = preview && !this.build ? range(preview.damageRange)
-      : Number((attack.damage * (this.build?.affinity.damageScale ?? 1)).toFixed(1));
-    const cooldown = preview && !this.build ? range(preview.cooldownRange) : attack.cooldown;
-    draw(340, 91, `ATAQUE: ${attack.name}`, { color: ink.white, size: 9 });
-    wrap(108, SPELL_DESCRIPTIONS[attack.kind], { color: ink.muted, size: 7 });
-    draw(340, 128, `VIDA ${stat('maxHealth')}   VELOCIDAD ${stat('moveSpeed')}`, { size: 8 });
-    draw(340, 145, `DAÑO ${damage}   CADA ${cooldown} MS`, { size: 8 });
-    draw(340, 161, `DASH ${stat('dashCooldown')} MS`, { size: 8 });
-    const inherited = this.ancestor?.powers ?? [];
-    if (preview) {
-      draw(340, 182, `${preview.aspect.name} / ${preview.hybrid ? 'NUEVO: ' + preview.hybrid.name : 'SIN NUEVA FUSIÓN'}`, { color: accent, size: 8 });
-      if (preview.hybrid) wrap(199, preview.hybrid.description, { color: ink.white, size: 7 });
-      wrap(222, inherited.length ? `CONSERVAS ${inherited.length} PODERES: ${inherited.slice(-4).map((id) => ZONES[id].name).join(' / ')}`
-        : (preview.hybrid ? 'EL PODER NUEVO SE SUMA AL ATAQUE' : 'EL SIGNO ELEGIDO APORTA SU ATAQUE'), { size: 7, color: ink.muted });
-    } else wrap(197, 'Vence jefes para desbloquear otros signos en esta saga.', { color: ink.muted, size: 8 });
+    draw(77, 'POSIBLE HERENCIA', 7, ink.muted);
+    draw(93, `${option.sign.name}   ${Number((option.chance * 100).toFixed(1))}%`, 11, ink.gold);
+    draw(112, option.sign.spell.name, 9);
+    wrap(131, SPELL_DESCRIPTIONS[option.sign.spell.kind]);
+    const power = option.prediction?.hybrid;
+    wrap(159, power ? `${Math.round(option.fusionChance * 100)}% de sumar ${power.name}. ${power.description}` : 'Este resultado conserva los poderes actuales.');
+    if (options.length > 1) {
+      const change = step => {
+        this.optionIndex = (this.optionIndex + step + options.length) % options.length;
+        this.renderPreview();
+      };
+      this.details.push(...button(this, 268, 196, 82, 'ANTERIOR', () => change(-1), { height: 19 }),
+        ...button(this, 412, 196, 82, 'SIGUIENTE', () => change(1), { height: 19 }));
+      draw(196, `${this.optionIndex + 1}/${options.length}`);
+    }
+    wrap(224, 'Al entrar se fijan el ataque, los atributos y los poderes para los cuatro pisos.');
   }
 
   confirm() {
-    if (!this.build) {
-      this.build = createDescendant({ parentSignId: this.parentSignId, signId: this.signId, ancestor: this.ancestor });
-      this.rolls.set(this.signId, this.build);
-      this.formula = false;
-      this.confirmButton[1].setText(this.actionText());
-      this.renderPreview();
-      return;
-    }
-    if (this.build.hybridId) saveSystem.unlockZone(this.build.hybridId);
-    const route = buildFloorRoute(this.signId, this.build.element);
-    this.scene.start('game', { build: this.build, route });
+    if (this.starting) return;
+    this.starting = true;
+    const build = createDescendant({ signId: this.signId, lineage: saveSystem.progress.lineage });
+    if (build.hybridId) saveSystem.unlockZone(build.hybridId);
+    this.scene.start('game', { build, route: buildFloorRoute(this.signId, build.element) });
   }
 }

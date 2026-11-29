@@ -1,5 +1,3 @@
-import { MODIFIER_BY_ID } from '../data/spellModifiers.js';
-
 // Un proyectil es también un volumen persistente o instantáneo. Solo los
 // proyectiles móviles comprueban bloqueo contra muros. Los daños periódicos
 // conservan un reloj por objetivo para evitar el daño por fotograma.
@@ -7,7 +5,6 @@ export class Projectile {
   constructor(scene, options) {
     this.scene = scene;
     this.hostile = Boolean(options.hostile);
-    this.secondary = Boolean(options.secondary);
     this.owner = options.owner;
     this.kind = options.kind ?? 'bolt';
     this.angleRadians = options.angle ?? 0;
@@ -18,7 +15,6 @@ export class Projectile {
     this.damage *= this.affinity.damageScale ?? 1;
     this.lifetime = options.lifetime ?? 320;
     this.remainingPierce = options.pierce ?? 0;
-    this.basePierce = this.remainingPierce;
     this.remainingPierce += this.affinity.pierce ?? 0;
     this.bounces = options.bounces ?? 0;
     this.radius = options.radius ?? 0;
@@ -32,21 +28,23 @@ export class Projectile {
     this.active = true;
     this.returning = false;
     this.isMobile = this.speed > 0;
-    this.modifiers = Object.entries(options.modifiers ?? {}).map(([id, stacks]) => [MODIFIER_BY_ID[id], stacks]);
-    this.sprite = scene.add.image(options.x, options.y, 'projectiles', this.frame * 4)
+    this.sprite = scene.add.image(options.x, options.y, 'projectiles', this.frame * 8)
       .setDepth(this.hostile ? 8 : 10)
-      .setScale(this.hostile ? 0.57 : 0.70);
+      .setScale(this.hostile ? 0.285 : 0.35);
     this.sprite.setRotation(this.angleRadians);
     if (scene.canTint && this.hostile) this.sprite.setTint(0xffb0ac);
+    if (this.hostile && this.owner?.signFrame !== undefined) {
+      this.sigil = scene.add.image(options.x, options.y, 'zodiac', this.owner.signFrame)
+        .setDisplaySize(this.isMobile ? 8 : 13, this.isMobile ? 8 : 13).setDepth(9);
+    }
     this.wake = this.isMobile ? scene.add.graphics().setDepth(7) : null;
     this.glow = scene.add.image(options.x, options.y, 'element-glow')
       .setDepth(3).setBlendMode(1).setAlpha(this.hostile ? 0.28 : 0.58);
     if (scene.canTint) this.glow.setTint(this.color);
     if (this.radius > 0) {
       this.zone = scene.add.graphics().setDepth(4);
-      if (['pool', 'area', 'cone', 'shield'].includes(this.kind)) this.sprite.setVisible(false);
+      if (['pool', 'area', 'cone', 'shield', 'sweep', 'ripple'].includes(this.kind)) this.sprite.setVisible(false);
     }
-    for (const [modifier, stacks] of this.modifiers) modifier.onSpawn?.(this, stacks);
   }
 
   get x() { return this.sprite.x; }
@@ -69,25 +67,12 @@ export class Projectile {
     }
   }
 
-  spawnSecondary(angle, damageScale) {
-    // Los secundarios heredan efectos de impacto y actualización. El hook
-    // Bifurcación consulta secondary antes de intentar crear más proyectiles.
-    this.scene.addProjectile({
-      owner: this.owner, x: this.x, y: this.y, kind: this.kind, secondary: true,
-      angle, damage: this.baseDamage * damageScale, speed: this.speed,
-      lifetime: this.lifetime, radius: this.radius, pierce: this.basePierce,
-      bounces: this.bounces, color: this.color, frame: this.frame,
-      modifiers: this.owner.modifiers,
-    });
-  }
-
   update(delta) {
     this.age += delta;
     if (this.age >= this.lifetime) {
       this.destroy();
       return;
     }
-    for (const [modifier, stacks] of this.modifiers) modifier.onUpdate?.(this, stacks);
     if (this.isMobile) this.move(delta);
     if (!this.active) return;
     if (this.kind === 'orbit') {
@@ -96,12 +81,14 @@ export class Projectile {
     } else if (this.kind === 'shield' || this.kind === 'cone') {
       this.sprite.setPosition(this.owner.x, this.owner.y);
     }
+    this.sigil?.setPosition(this.x, this.y);
     this.glow.setPosition(this.x, this.y);
 
-    const pose = Math.floor(this.age / 47) % 4;
-    this.sprite.setFrame(this.frame * 4 + pose);
+    const pose = Math.floor(this.age / 34) % 8;
+    this.sprite.setFrame(this.frame * 8 + pose);
     if (this.kind === 'orbit') this.sprite.setRotation(this.age * 0.009);
     if (this.wake) this.drawWake(pose);
+    if (this.kind === 'ripple') this.currentRadius = this.radius * this.age / this.lifetime;
     if (this.zone) this.drawZone();
     if (this.kind === 'summon') {
       // Un guardián busca y dispara en intervalos independientes de su vida.
@@ -125,7 +112,6 @@ export class Projectile {
       if (target.alive && this.affinity.pull) target.pullToward(this.owner, this.affinity.pull);
       if (this.affinity.slow) target.applySlow(this.affinity.slow);
       if (this.affinity.chain) this.scene.chainDamage(target, this.damage * this.affinity.chain, 1, this.color);
-      for (const [modifier, stacks] of this.modifiers) modifier.onHit?.(this, target, stacks);
       if (this.kind === 'trap') {
         this.scene.addProjectile({
           x: this.x, y: this.y, kind: 'area', damage: this.baseDamage * 0.65,
@@ -175,11 +161,20 @@ export class Projectile {
     const dx = target.x - this.x;
     const dy = target.y - this.y;
     if (Math.hypot(dx, dy) > (this.currentRadius || 5) + target.radius) return false;
+    if (this.kind === 'ripple' && Math.hypot(dx, dy) < this.currentRadius - 5 - target.radius) return false;
+    if (this.kind === 'sweep') {
+      const angle = Math.atan2(dy, dx) - this.sweepAngle();
+      if (Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) > 0.27 + target.radius / Math.max(8, Math.hypot(dx, dy))) return false;
+    }
     if (this.kind === 'cone') {
       const difference = Math.atan2(Math.sin(Math.atan2(dy, dx) - this.angleRadians), Math.cos(Math.atan2(dy, dx) - this.angleRadians));
       if (Math.abs(difference) > this.spreadRadians / 2) return false;
     }
     return !this.hitTimes.has(target) || this.age - this.hitTimes.get(target) >= this.hitInterval;
+  }
+
+  sweepAngle() {
+    return this.angleRadians + (this.age / this.lifetime - 0.5) * this.spreadRadians;
   }
 
   drawZone() {
@@ -196,6 +191,13 @@ export class Projectile {
         this.zone.lineBetween(this.x + (offset - extent) * diagonal, this.y + (offset + extent) * diagonal,
           this.x + (offset + extent) * diagonal, this.y + (offset - extent) * diagonal);
       }
+    } else if (this.kind === 'sweep') {
+      const angle = this.sweepAngle();
+      this.zone.lineStyle(2, this.color, 0.7).lineBetween(this.x, this.y, this.x + Math.cos(angle) * radius, this.y + Math.sin(angle) * radius);
+      this.zone.lineStyle(3, 0xffedbc, 0.9).beginPath().arc(this.x, this.y, radius - 2, angle - 0.25, angle).strokePath();
+    } else if (this.kind === 'ripple') {
+      this.zone.lineStyle(3, this.color, 0.8).strokeCircle(this.x, this.y, radius);
+      this.zone.lineStyle(1, 0xe4fcff, 0.9).strokeCircle(this.x, this.y, Math.max(0, radius - 3));
     } else if (this.kind === 'cone') {
       this.zone.fillStyle(this.color, 0.16);
       this.zone.slice(this.x, this.y, radius, this.angleRadians - this.spreadRadians / 2, this.angleRadians + this.spreadRadians / 2);
@@ -213,7 +215,6 @@ export class Projectile {
       x: this.x, y: this.y, owner: this.owner,
       angle: Math.atan2(enemy.y - this.y, enemy.x - this.x), damage: this.baseDamage,
       speed: 250, lifetime: 620, color: this.color, frame: this.frame,
-      modifiers: this.owner.modifiers,
     });
   }
 
@@ -222,6 +223,7 @@ export class Projectile {
     this.active = false;
     this.sprite.destroy();
     this.glow.destroy();
+    this.sigil?.destroy();
     this.zone?.destroy();
     this.wake?.destroy();
   }

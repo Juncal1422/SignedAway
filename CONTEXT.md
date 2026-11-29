@@ -1,7 +1,7 @@
 # Signed Away
 
 Roguelite de acción cenital de estética gótica. Cada partida empieza con un
-signo del zodíaco. Al morir, se elige otro signo y el cruce determina el
+signo del zodíaco. Al morir, se elige otro signo y el cruce determina
 las afinidades y las estadísticas del siguiente personaje del linaje.
 
 ## Arranque y revisión
@@ -19,13 +19,15 @@ El juego arranca en el título. Usa WASD o flechas para moverte, espacio
 para esquivar, y mantén pulsado el ratón o J para lanzar. Sagitario carga
 su hechizo mientras mantienes pulsado el botón. Abre la pausa con Esc.
 Cada expedición tiene exactamente cuatro pisos. Una afinidad avanzada puede
-sustituir uno de los biomas de su familia. Cada sala de combate despejada da
-experiencia, cura una pequeña parte de la vida y acerca a romper el sello
-del jefe. Las mejoras se eligen al subir de nivel y duran esa expedición.
-Abre la ficha con Tab para consultar atributos, poderes y mejoras. Al elegir
-descendiente, la pestaña Cálculo explica la mezcla y el rango de tirada.
+sustituir uno de los biomas de su familia. Cada sala despejada cura al personaje y cuenta para abrir el sello del jefe.
+La ficha (Tab) muestra los atributos y poderes fijados al entrar. El selector
+permite recorrer los posibles ataques y ver sus probabilidades de fusión.
+El signo elegido aporta seis puntos. Cada generación anterior aporta
+(3 + pisos superados) / distancia generacional a su signo. Una vez elegido
+el ataque por sorteo ponderado, una receta compatible se manifiesta con
+probabilidad 0,5 + 0,5 × probabilidad de su signo.
 
-Los catálogos del menú explican hechizos, aspectos, afinidades, bonificadores,
+Los catálogos del menú explican hechizos, aspectos, afinidades,
 enemigos y jefes. El historial incluye los signos, poderes, elementos y
 encuentros. Volver a primera generación archiva la saga y reinicia sus
 desbloqueos y afinidades. El guardado de la versión anterior
@@ -83,11 +85,9 @@ y las señales de combate.
 - `elementalPowers.js` contiene seis recetas básicas y doce avanzadas.
   El quincuncio impide una nueva fusión y la oposición permite solo fusiones
   básicas. La herencia consulta primero las afinidades más recientes que
-  tengan una combinación válida. Cada poder nuevo se suma a los anteriores y
-  conserva el hechizo que ya usaba el linaje. Tiempo ralentiza todo el combate
+  tengan una combinación válida. Cada poder nuevo se suma a los anteriores. Tiempo ralentiza todo el combate
   enemigo y Miasma inflige daño al entrar.
-- `spellModifiers.js` define efectos acumulables y límites por mejora.
-  `enemiesData.js` separa stats, arquetipos y secuencias de los jefes de
+- `enemiesData.js` separa stats, arquetipos y secuencias de los jefes de
   su comportamiento. Las salas de jefe eligen uno de los tres signos del
   elemento. Cada uno tiene patrones propios y ritmos de movimiento
   diferenciados. Los pisos híbridos pueden tener su propia selección.
@@ -108,13 +108,13 @@ matrices o en la paleta del generador.
 
 | Archivo en `public/assets/` | Disposición |
 | --- | --- |
-| `sprites/player.png` | 32 poses de 32×32 por signo: reposo 0–5, carrera 6–15, ataque 16–22, dash 23–27 y daño 28–31 |
-| `sprites/enemies.png` | Ocho poses de 32×32 por variante. Filas en orden de bioma y arquetipo |
-| `sprites/bosses.png` | Ocho poses de 32×32 por jefe, filas en orden zodiacal |
-| `sprites/projectiles.png` | Cuatro fases de 32×32 por fila. 16 perfiles hostiles y 12 zodiacales |
-| `tilesets/gothic_dungeon_tileset.png` | Diez tiles de 32×32 por bioma. Suelos 0–1, muro 2, grieta 3, altar 4, arco 5, escombro 6, pavimento ritual 7 y terreno animado 8–9 |
-| `ui/panel_nineslice.png`, `ui/button_nineslice.png` | Marcos de 32×32 con márgenes de 6 px |
-| `ui/icons_zodiac.png` | Doce frames de 32×32 en orden zodiacal |
+| `sprites/player.png` | 60 poses de 64×64 por signo. Reposo 0–9, carrera 10–25, lanzamiento 26–35, dash 36–43, daño 44–49 y tajo 50–59 |
+| `sprites/enemies.png` | Veinte poses de 64×64 por variante. Filas en orden de bioma y arquetipo |
+| `sprites/bosses.png` | Veinte poses de 64×64 por jefe, filas en orden zodiacal |
+| `sprites/projectiles.png` | Ocho fases de 64×64 por fila. 16 perfiles hostiles, 12 del jugador y 12 de jefe |
+| `tilesets/gothic_dungeon_tileset.png` | Diez tiles de 64×64 por bioma. Suelos 0–1, muro 2, grieta 3, altar 4, arco 5, escombro 6, pavimento ritual 7 y terreno animado 8–9 |
+| `ui/panel_nineslice.png`, `ui/button_nineslice.png` | Marcos de 64×64 con márgenes de 6 px |
+| `ui/icons_zodiac.png` | Doce frames de 64×64 en orden zodiacal |
 
 Las filas por elemento siguen el orden Fuego, Tierra, Aire, Agua.
 Conserva la cuadrícula de frames al editar. Si añades un recurso,
@@ -127,7 +127,7 @@ y orden. Trabaja con píxeles enteros y sin suavizado.
   carga los PNG y crea la fuente de píxeles compartida.
 - `MenuScene` y `ZodiacSelectScene` gestionan título, selección y tiradas.
   `GameScene` orquesta la expedición. `UIScene` dibuja el HUD,
-  el minimapa, la ficha, las mejoras de nivel y los diálogos.
+  el minimapa, la ficha y los diálogos.
 - `SaveSystem` centraliza la lectura y escritura de `localStorage`.
   `GeneticSystem` aplica las reglas de `astrologyTable.js` y calcula la
   ruta de pisos según el signo y las zonas desbloqueadas.

@@ -9,12 +9,12 @@ const assetRoot = `${import.meta.env.BASE_URL}assets/`;
 const embeddedAssets = typeof __SIGNED_AWAY_ASSETS__ === 'undefined' ? null : __SIGNED_AWAY_ASSETS__;
 const assetUrl = (path) => embeddedAssets?.[path] ?? assetRoot + path;
 const sheets = [
-  ['player', 'sprites/player.png', 32],
-  ['enemies', 'sprites/enemies.png', 32],
-  ['bosses', 'sprites/bosses.png', 32],
-  ['projectiles', 'sprites/projectiles.png', 32],
-  ['tiles', 'tilesets/gothic_dungeon_tileset.png', 32],
-  ['zodiac', 'ui/icons_zodiac.png', 32],
+  ['player', 'sprites/player.png', 64],
+  ['enemies', 'sprites/enemies.png', 64],
+  ['bosses', 'sprites/bosses.png', 64],
+  ['projectiles', 'sprites/projectiles.png', 64],
+  ['tiles', 'tilesets/gothic_dungeon_tileset.png', 64],
+  ['zodiac', 'ui/icons_zodiac.png', 64],
 ];
 
 // Fuente de 5×7. Cada número representa los cinco bits de una fila; el sexto
@@ -95,14 +95,14 @@ export class BootScene extends Phaser.Scene {
       return;
     }
     const animations = {
-      idle: [0, 5, 7, -1], walk: [6, 15, 19, -1], attack: [16, 22, 40, 0],
-      dash: [23, 27, 36, 0], hurt: [28, 31, 18, 0],
+      idle: [0, 9, 10, -1], walk: [10, 25, 26, -1], attack: [26, 35, 48, 0],
+      dash: [36, 43, 56, 0], hurt: [44, 49, 26, 0], slash: [50, 59, 48, 0],
     };
     ZODIAC_SIGNS.forEach((sign, index) => {
       for (const [pose, [start, end, frameRate, repeat]] of Object.entries(animations)) {
         this.anims.create({
           key: `${sign.id}-${pose}`,
-          frames: this.anims.generateFrameNumbers('player', { start: index * 32 + start, end: index * 32 + end }),
+          frames: this.anims.generateFrameNumbers('player', { start: index * 60 + start, end: index * 60 + end }),
           frameRate, repeat,
         });
       }

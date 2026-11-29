@@ -23,10 +23,10 @@ export class Enemy {
     this.radius = 7;
     this.alive = true;
     this.summoned = summoned;
-    this.artFrame = (this.frameRow * 3 + base.frame) * 8;
+    this.artFrame = (this.frameRow * 3 + base.frame) * 20;
     this.animationTime = scene.random() * 400;
     this.poseRemaining = 0;
-    this.sprite = scene.add.image(x, y, 'enemies', this.artFrame).setScale(0.73).setDepth(11);
+    this.sprite = scene.add.image(x, y, 'enemies', this.artFrame).setScale(0.365).setDepth(11);
     this.shadow = scene.add.ellipse(x, y + 8, 15, 5, 0x080911, 0.66).setDepth(3);
     this.healthBar = scene.add.graphics().setDepth(13);
     this.badge = scene.add.graphics().setDepth(12);
@@ -114,10 +114,10 @@ export class Enemy {
     const moving = this.lastX !== undefined && Math.hypot(this.x - this.lastX, this.y - this.lastY) > 0.05;
     this.lastX = this.x;
     this.lastY = this.y;
-    const phase = Math.floor(this.animationTime / (moving ? 88 : 175));
-    const pose = this.flash > 0 ? 7
-      : this.poseRemaining ? 4 + Math.min(2, Math.floor(3 * (1 - this.poseRemaining / this.poseDuration)))
-        : phase % 4;
+    const phase = Math.floor(this.animationTime / (moving ? 52 : 106));
+    const pose = this.flash > 0 ? 16 + Math.min(3, Math.floor((100 - this.flash) / 25))
+      : this.poseRemaining ? 10 + Math.min(5, Math.floor(6 * (1 - this.poseRemaining / this.poseDuration)))
+        : phase % 10;
     this.sprite.setFrame(this.artFrame + pose);
     if (this.scene.canTint) {
       if (this.flash > 0) this.sprite.setTintFill(0xffe8bc);
@@ -186,7 +186,7 @@ export class Enemy {
     this.scene.addProjectile({
       x: this.x + Math.cos(angle) * (this.radius + 2), y: this.y + Math.sin(angle) * (this.radius + 2),
       owner: this, hostile: true, angle, speed, bounces, lifetime: 2800, damage: this.damage,
-      color: this.color, frame: this.frameRow * 4 + (this.archetype === 'ranged' ? 0 : 1),
+      color: this.color, frame: this.signFrame !== undefined ? 28 + this.signFrame : this.frameRow * 4 + (this.archetype === 'ranged' ? 0 : 1),
     });
   }
 

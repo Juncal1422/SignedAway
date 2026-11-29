@@ -6,7 +6,7 @@ import { ELEMENTS, ZODIAC_SIGNS } from '../src/data/zodiacData.js';
 
 const output = fileURLToPath(new URL('../public/assets/', import.meta.url));
 const force = process.argv.includes('--force');
-const size = 32;
+const size = 64;
 const ink = 0x151725;
 const pale = 0xffefd3;
 const skin = 0xd9a48f;
@@ -17,7 +17,7 @@ function save(name, image) {
   const path = resolve(output, name);
   mkdirSync(dirname(path), { recursive: true });
   try {
-    writeFileSync(path, PNG.sync.write(image), { flag: force ? 'w' : 'wx' });
+    writeFileSync(path, PNG.sync.write(image, { filterType: 0, deflateStrategy: 0, deflateLevel: 9 }), { flag: force ? 'w' : 'wx' });
     console.log(`Generado ${name} (${image.width}×${image.height})`);
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
@@ -30,7 +30,7 @@ function blend(left, right, amount) {
   return channel(16) << 16 | channel(8) << 8 | channel(0);
 }
 
-// Todos los trazos se rasterizan directamente en la rejilla de 32, con
+// Todos los trazos se rasterizan directamente en la rejilla de 64, con
 // recorte por celda para que las siluetas de una pose no invadan la siguiente.
 function pen(image, column, row) {
   function dot(x, y, color, alpha = 255) {
@@ -87,72 +87,88 @@ function pen(image, column, row) {
   return { dot, rect, line, poly, oval };
 }
 
+// Las siluetas comparten proporciones de diseño. Los contornos, facetas y
+// costuras se muestrean sobre los 64 píxeles físicos de cada celda.
+function designPen(p) {
+  return {
+    rect: (x,y,w,h,...style) => p.rect(2*x,2*y,2*w,2*h,...style),
+    dot: (x,y,...style) => p.dot(2*x,2*y,...style),
+    line: (x,y,u,v,c,w=0.75) => p.line(2*x,2*y,2*u,2*v,c,Math.max(1,Math.round(w*2))),
+    oval: (x,y,a,b,...style) => p.oval(2*x,2*y,2*a,2*b,...style),
+    poly: (points,...style) => p.poly(points.map(([x,y]) => [2*x,2*y]),...style),
+  };
+}
+
 function atlas(name, columns, rows, draw) {
   const image = new PNG({ width: size * columns, height: size * rows });
-  for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) draw(pen(image, column, row), column, row);
+  for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) draw(designPen(pen(image, column, row)), column, row);
   save(name, image);
 }
 
 const cloaks = [0xce654d, 0x70996d, 0x83a7c7, 0x58b2b3, 0xd69a58, 0x87ab67,
   0xb39ad1, 0x527cb7, 0xc07d9d, 0x91a77f, 0x84bddc, 0x729ac2];
 
-atlas('sprites/player.png', 32, 12, (p, pose, sign) => {
-  const cloth = cloaks[sign];
-  const shadow = blend(cloth, ink, 0.50);
-  const shine = blend(cloth, pale, 0.43);
-  const walking = pose >= 6 && pose < 16;
-  const attacking = pose >= 16 && pose < 23;
-  const dashing = pose >= 23 && pose < 28;
-  const hurt = pose >= 28;
-  const cycle = walking ? (pose - 6) / 10 * TAU : pose / 6 * TAU;
-  const step = walking ? Math.round(Math.sin(cycle) * 3) : 0;
-  const swing = attacking ? [-3, -3, -1, 4, 7, 5, 2][pose - 16] : 0;
-  const lean = dashing ? 4 : hurt ? [-3, -2, -1, 0][pose - 28] : attacking ? Math.sign(swing) : 0;
-  const bob = dashing ? 2 : walking ? -Math.round(Math.abs(Math.cos(cycle))) : pose < 6 && pose > 2 ? -1 : 0;
-  const x = 15 + lean;
-  const y = 12 + bob;
-  const hem = dashing ? 1 + pose % 3 : 8 - step;
-  const fall = dashing ? 2 : Math.round(Math.sin(cycle));
-  p.poly([[x - 3, y], [x + 5, y + 4], [x + 3, y + 11], [hem + 4, y + 13 - fall],
-    [hem, y + 11 - fall], [hem + 3, y + 4]], shadow, ink);
-  p.line(x - 4, y + 3, hem + 2, y + 10 - fall, cloth);
-  p.line(x - 3, y + 4, hem + 5, y + 11 - fall, shine);
-  p.line(x + 1, y + 8, 16 - step, y + 12, 0x343948, 3);
-  p.line(x + 2, y + 8, 17 + step, y + 13, 0x5a5265, 3);
-  p.line(15 - step, y + 13, 17 - step, y + 13, ink, 2);
-  p.line(16 + step, y + 14, 18 + step, y + 14, ink, 2);
-  p.poly([[x - 3, y + 1], [x + 3, y - 1], [x + 5, y + 3], [x + 3, y + 9], [x - 3, y + 8]], cloth, ink);
-  p.line(x - 2, y + 3, x - 1, y + 6, shine);
-  p.line(x - 1, y + 6, x + 3, y + 7, 0x52444f);
-  p.dot(x + 2, y + 7, 0xcbb291);
-  p.poly([[x - 6, y - 3], [x - 4, y - 6], [x, y - 8], [x + 4, y - 6],
-    [x + 6, y - 2], [x + 3, y + 1], [x - 3, y + 1]], cloth, ink);
-  p.line(x - 4, y - 4, x, y - 7, shine);
-  p.line(x - 3, y - 1, x + 2, y - 4, shadow);
-  p.poly([[x + 1, y - 3], [x + 5, y - 2], [x + 4, y], [x + 1, y]], skin, ink);
-  p.dot(x + 3, y - 2, pale);
-  const handX = x + 5 + (attacking ? swing : walking ? Math.round(step / 2) : 0);
-  const handY = y + (attacking ? 4 - Math.round(swing / 2) : 6);
-  p.line(x + 3, y + 2, handX, handY, shadow, 3);
-  p.line(x + 4, y + 2, handX, handY, shine);
-  p.dot(handX, handY, skin);
-  if (attacking) {
-    const color = ELEMENTS[ZODIAC_SIGNS[sign].element].color;
-    p.line(handX - 1, handY + 2, handX + 3, handY - 4, color);
-    p.dot(handX + 3, handY - 4, pale);
-    if (swing >= 4) p.line(handX + 1, handY - 6, handX + 5, handY - 2, shine);
+atlas('sprites/player.png', 60, 12, (p, frame, sign) => {
+  const cloth = cloaks[sign], shade = blend(cloth, ink, 0.55), light = blend(cloth, pale, 0.52);
+  const gait = frame < 10 ? frame / 10 : (frame - 10) / 16;
+  const wave = Math.sin(gait * TAU);
+  const run = frame >= 10 && frame < 26, cast = frame >= 26 && frame < 36;
+  const dash = frame >= 36 && frame < 44, hurt = frame >= 44 && frame < 50;
+  const slash = frame >= 50;
+  const action = cast ? (frame-26)/9 : slash ? (frame-50)/9 : 0;
+  const step = run ? wave * 4.4 : 0;
+  const recoil = hurt ? Math.sin((frame-43)/7*Math.PI) : 0;
+  const lunge = dash ? Math.sin((frame-35)/9*Math.PI)*4 : 0;
+  const x = 15 + lunge - recoil*2.8 + Math.sin(action*Math.PI*2-1)*Number(cast || slash);
+  const y = 13 + (run ? -Math.abs(Math.cos(gait*TAU))*1.5 : wave*0.42) + recoil + lunge/3;
+  const tip = 7 - lunge + wave*1.8, hem = y + 10 - lunge;
+  // Capa de viaje abierta, forro de otro tono y broche de hombro.
+  p.poly([[x-3,y-2],[x+2,y],[x-1,y+8],[tip+2,hem+2],[tip-3,hem],[tip,hem-2],[x-6,y+2]],shade,ink);
+  p.poly([[x-4,y],[x-3,y+3],[tip+1,hem],[tip-1,hem-1]],cloth);
+  p.line(tip-2,hem,tip+2,hem+1.5,light,0.5);
+  for (const side of [-1,1]) {
+    const kneeX = x + side*step*0.52 + 1;
+    const toe = 15 + side*step - lunge*0.65;
+    const foot = 26 - (run ? Math.max(0,side*Math.cos(gait*TAU))*2.4 : 0);
+    p.line(x+side,y+6,kneeX,y+9,side<0?ink:0x606077,2.3);
+    p.line(kneeX,y+9,toe,foot,0x423b4a,2);
+    p.line(toe-0.6,foot,toe+1.7,foot+0.3,ink,1.5);
+    p.line(kneeX-0.4,y+9,kneeX+0.5,y+9.4,metal,0.5);
   }
-  if (dashing) {
-    p.line(2, y + 5, 9 - pose % 3, y + 5, cloth);
-    p.line(3 + pose % 3, y + 9, 10, y + 9, shine);
+  p.poly([[x-3,y-2],[x+3,y-2],[x+4,y+1],[x+2,y+5],[x+3,y+8],[x-1,y+7],[x-4,y+8],[x-3,y+3]],cloth,ink);
+  p.line(x-2,y,x+2,y+4,0x6c4d47,1.2);
+  p.line(x-3,y+4.4,x+2,y+5,metal,0.5);
+  p.rect(x+1,y+4.5,1,1,0xf8c171);
+  const crest = sign % 3;
+  p.poly([[x-5,y-3],[x-5.5,y-5.5],[x-3-crest,y-8.5],[x+0.5,y-9.1],[x+4,y-7.2],[x+4.6,y-4],[x+2,y-1.7],[x-2,y-1]],shade,ink);
+  p.poly([[x-4,y-5],[x-3,y-7.4],[x+0.8,y-8.4],[x+3.7,y-6.6],[x+1.8,y-6.8]],light);
+  p.poly([[x-0.6,y-4.5],[x+4.3,y-5.4],[x+4,y-3.6],[x+2.2,y-2.5],[x,y-3]],skin);
+  p.line(x+1.2,y-4.3,x+3.5,y-4.8,ink,0.5);
+  p.dot(x+3,y-4.2,pale);
+  p.poly([[x-4,y-2.8],[x+2,y-1.8],[x+1,y],[x-2,y-0.4],[tip,hem-3],[tip-1.4,hem-4.3]],light);
+  const arm = action*Math.PI*1.55-1.1;
+  const handX = x+(cast||slash?4+3*Math.sin(arm):3.5+step*0.37);
+  const handY = y+(cast||slash?2-2.5*Math.cos(arm):3.4);
+  p.line(x+2,y-0.8,handX,handY,shade,2.2);
+  p.oval(x+2.4,y-1,2.1,1.25,metal,ink);
+  p.line(handX-0.7,handY+0.2,handX+0.5,handY-0.2,skin,1.3);
+  if (slash) {
+    const angle = -2.2 + action*3.3;
+    const dx=Math.cos(angle), dy=Math.sin(angle);
+    p.poly([[handX,handY],[handX+4*dx-dy,handY+4*dy+dx],[handX+8*dx,handY+8*dy],[handX+4*dx+dy,handY+4*dy-dx]],metal,ink);
+    p.line(handX+2*dx,handY+2*dy,handX+8*dx,handY+8*dy,pale,0.5);
+  } else if (cast) {
+    const power = ELEMENTS[ZODIAC_SIGNS[sign].element].color;
+    for(let i=0;i<4;i++) {
+      const theta=action*5+i*Math.PI/2, r=1.5+Math.sin(action*Math.PI)*2.2;
+      p.line(handX+Math.cos(theta)*r,handY+Math.sin(theta)*r,handX+Math.cos(theta)*(r+1),handY+Math.sin(theta)*(r+1),power,0.5);
+    }
   }
 });
 
-// Cada enemigo y jefe ocupa ocho poses: cuatro de locomoción, tres de
-// ataque y una de impacto. El elemento cambia material y silueta.
 const monsterColors = [0xcf735b, 0xa49b68, 0x9f9fcd, 0x62aab9];
 function bossRegalia(p, variant, x, y, pose, shine, element) {
-  const wave = [0, -1, -2, -1, 0, 1, 2, 1][pose];
+  const wave = Math.sin(pose * TAU / 10) * 1.7;
   switch (variant) {
     case 0:
       p.poly([[x-8,y-6],[x-12,y-9],[x-13,y-13],[x-9,y-12],[x-5,y-9]], shine, ink);
@@ -218,11 +234,12 @@ function creature(p, kind, row, pose, boss = false, variant = 0) {
   const element = monsterColors[row];
   const armor = blend(element, ink, 0.35);
   const shine = blend(element, pale, 0.49);
-  const walk = [0, -2, 0, 2][pose % 4];
-  const strike = pose >= 4 && pose <= 6 ? (pose - 4) * 2 : 0;
-  const lean = pose === 7 ? -2 : Math.floor(strike / 2);
+  const phase = pose * TAU / 10;
+  const walk = pose < 10 ? 2.7 * Math.sin(phase) : 0;
+  const strike = pose >= 10 && pose < 16 ? Math.sin((pose-10)/6*Math.PI)*4.7 : 0;
+  const lean = pose >= 16 ? -2.8*(20-pose)/4 : strike / 2;
   const body = boss ? 8 : kind === 0 ? (row === 1 ? 7 : 6) : 5;
-  const y = 15 + (pose === 1 || pose === 3 ? -1 : 0);
+  const y = 15 - (pose < 10 ? Math.abs(Math.cos(phase))*1.1 : 0);
   const x = 15 + lean;
   if (boss) bossRegalia(p, variant, x, y, pose, shine, element);
   if (kind === 2 && row === 2) {
@@ -268,11 +285,19 @@ function creature(p, kind, row, pose, boss = false, variant = 0) {
     p.line(x - body + 3, y + 6, x + 1, y + 8, element);
     p.dot(x + 2, y - 2, trim);
   }
-  if (pose === 7) p.line(x - 7, y + 4, x + 6, y - 8, pale);
+  // Material del peto y junturas visibles a resolución nativa.
+  for (let i=0;i<3;i++) {
+    const sx=x-3+i*1.9, sy=y+0.8+Math.sin(phase+i)*0.42;
+    if(row===0) p.line(sx,sy,sx+1.1,sy-1.5,0xffae65,0.5);
+    if(row===1) p.poly([[sx,sy-1],[sx+1.3,sy-0.5],[sx+0.4,sy+1.5]],shine);
+    if(row===2) p.line(sx-1,sy+1,sx+1,sy-1,0xd2c7ff,0.5);
+    if(row===3) p.oval(sx,sy,1.1,0.75,armor,shine);
+  }
+  if (pose >= 16) p.line(x - 7, y + 4, x + 6, y - 8, pale);
 }
 const biomeOrder = ['fire', 'earth', 'air', 'water'];
-atlas('sprites/enemies.png', 8, 12, (p, pose, index) => creature(p, index % 3, Math.floor(index / 3), pose));
-atlas('sprites/bosses.png', 8, 12, (p, pose, index) => {
+atlas('sprites/enemies.png', 20, 12, (p, pose, index) => creature(p, index % 3, Math.floor(index / 3), pose));
+atlas('sprites/bosses.png', 20, 12, (p, pose, index) => {
   const sign = ZODIAC_SIGNS[index];
   creature(p, [0, 0, 1, 2, 0, 2, 1, 0, 1, 0, 2, 2][index], biomeOrder.indexOf(sign.element), pose, true, index);
 });
@@ -283,14 +308,15 @@ function shard(p, x, y, radius, color, highlight, skew = 0) {
 }
 
 const spells = ['ember', 'shield', 'razor', 'wave', 'flare', 'totem', 'boomerang', 'needle', 'meteor', 'trap', 'ring', 'orb'];
-atlas('sprites/projectiles.png', 4, 28, (p, phase, index) => {
+atlas('sprites/projectiles.png', 8, 40, (p, phase, index) => {
+  const boss = index >= 28;
   const hostile = index < 16;
-  const sign = ZODIAC_SIGNS[index - 16];
+  const sign = ZODIAC_SIGNS[boss ? index - 28 : index - 16];
   const color = hostile ? [0xff886f, 0xe6a575, 0xeab3f0, 0xa7c5f7][Math.floor(index / 4)] : ELEMENTS[sign.element].color;
   const low = blend(color, ink, 0.36);
   const high = blend(color, pale, 0.77);
-  const type = hostile ? ['needle', 'orb', 'razor', 'ring'][index % 4] : spells[index - 16];
-  const drift = phase === 1 ? -1 : phase === 3 ? 1 : 0;
+  const type = hostile ? ['needle', 'orb', 'razor', 'ring'][index % 4] : spells[boss ? index - 28 : index - 16];
+  const drift = Math.sin(phase * TAU / 8) * 1.55;
   switch (type) {
     case 'ember':
       p.poly([[3, 18], [11, 16], [6, 13 + drift], [17, 15], [22, 12], [27, 16], [25, 19], [16, 21], [10, 20]], low);
@@ -329,6 +355,16 @@ atlas('sprites/projectiles.png', 4, 28, (p, phase, index) => {
         p.oval(16 + Math.cos(angle) * 7, 16 + Math.sin(angle) * 7, 2.2, 1.6, i % 2 ? color : high);
       }
       break;
+    case 'shield':
+      p.poly([[12,7],[22,10],[21,17],[16,24],[11,18]],low,high);
+      p.line(16,10,16,20,color);
+      break;
+    case 'wave':
+      for(let i=0;i<3;i++) p.poly([[4+i*3,21-i*2],[12+i*3,17-i*2],[17+i*3,10-i],[21+i*3,11-i],[19+i*3,15-i],[21+i*3,18-i]],i===1?high:color);
+      break;
+    case 'flare':
+      p.poly([[4,23],[15,17],[21,8],[26,6],[23,13],[16,20]],color,high);
+      break;
     case 'totem':
       p.poly([[10, 22], [12, 16], [12, 10], [17, 7], [21, 11], [23, 23], [18, 25]], low, ink);
       p.line(14, 12, 18, 9, high);
@@ -346,6 +382,8 @@ atlas('sprites/projectiles.png', 4, 28, (p, phase, index) => {
         p.line(17 + i * 2, 17 + i, 20 + i * 2, 18 + i, low);
       }
   }
+  const theta=phase*TAU/8;
+  p.line(12+Math.cos(theta)*2,13+Math.sin(theta)*2,15+Math.cos(theta)*2,12+Math.sin(theta)*2,high,0.5);
   for (let i = 0; i < 3; i++) {
     p.dot(4 + i * 3 - phase, 14 + ((i * 3 + phase) % 7), i % 2 ? high : low);
   }
@@ -374,16 +412,47 @@ atlas('tilesets/gothic_dungeon_tileset.png', 10, 4, (p, tile, biome) => {
     if (grain < 5) p.dot(x, y, dust);
     else if (grain > 79) p.dot(x, y, seam);
   }
+  // Filons de basalte, racines, incrustations et rides suivent le biome.
+  for (let n=0;n<4;n++) {
+    const x=3+(n*6+tile*3)%23, y=3+(n*9+tile*5)%24;
+    const tint=blend(floor,energy,0.23);
+    if(biome===0) p.poly([[x,y],[x+2,y-1],[x+4,y+0.5],[x+1,y+1]],tint);
+    if(biome===1) {p.line(x,y,x+4,y+2,tint,0.5);p.line(x+2,y+1,x+3,y-0.5,tint,0.5);}
+    if(biome===2) p.line(x,y,x+4,y-3,tint,0.5);
+    if(biome===3) {p.line(x,y,x+2,y+0.5,tint,0.5);p.line(x+2,y+0.5,x+4,y-0.5,tint,0.5);}
+  }
   if (tile === 2) {
     p.rect(0, 0, 32, 25, dark);
     p.rect(1, 1, 30, 1, trim);
     p.rect(0, 2, 1, 23, trim);
     p.rect(0, 25, 32, 3, seam);
     p.rect(0, 28, 32, 4, ink);
-    for (let y = 6; y < 25; y += 6) {
-      p.line(1, y, 30, y, seam);
-      if (biome === 2) p.line(y + 1, 2, y + 1, 24, trim);
-      else p.line((y * 3) % 18 + 5, y + 1, (y * 3) % 18 + 5, y + 5, trim);
+    if (biome === 0) {
+      // Arcos de basalto con aberturas que dejan ver la fragua.
+      p.poly([[1,22],[1,10],[6,5],[12,5],[15,10],[15,22]],seam,trim);
+      p.poly([[3,21],[3,12],[7,8],[10,8],[13,12],[13,21]],ink);
+      p.poly([[17,22],[17,10],[22,5],[27,5],[30,10],[30,22]],seam,trim);
+      for(const x of [6,10,21,25]) {
+        p.line(x,12,x,20,terrain,1.4);
+        p.line(x,16,x,20,energy,0.5);
+      }
+    } else if (biome === 1) {
+      for(const [x,y,w] of [[1,4,11],[14,3,16],[2,13,17],[21,14,9]]) {
+        p.poly([[x,y+2],[x+2,y],[x+w,y+1],[x+w-1,y+7],[x+2,y+8]],dark,seam);
+        p.line(x+2,y+1,x+w-1,y+2,trim,0.5);
+      }
+      p.line(18,1,13,11,energy,0.8);p.line(13,11,16,16,terrain);
+    } else if (biome === 2) {
+      for(const x of [3,14,25]) {
+        p.poly([[x,21],[x,5],[x+2,2],[x+4,5],[x+4,21]],trim,seam);
+        p.line(x+2,5,x+2,21,dark,0.7);
+      }
+      p.line(0,22,31,22,trim);
+    } else {
+      for(const x of [4,14,24]) {
+        p.poly([[x-2,7],[x+2,4],[x+6,7],[x+5,15],[x+2,20],[x-1,16]],terrain,seam);
+        p.line(x,8,x+2,6,trim,0.7);p.line(x+2,13,x+2,17,energy,0.5);
+      }
     }
     return;
   }
@@ -422,34 +491,48 @@ atlas('tilesets/gothic_dungeon_tileset.png', 10, 4, (p, tile, biome) => {
   }
 });
 
-// Los iconos zodiacales se reservan para los menús y el historial.
-const iconPaths = [
-  [[7,10],[10,8],[14,12],[16,23],[18,12],[22,8],[25,10]],
-  [[8,8],[11,12],[22,12],[25,8]], [[9,8],[23,8],[19,10],[19,23],[23,25],[9,25],[13,22],[13,9]],
-  [[8,16],[11,11],[23,11],[25,15],[20,13],[11,13],[8,16],[12,21],[23,21]],
-  [[7,18],[11,14],[14,18],[11,22],[7,18],[12,10],[19,9],[21,15],[18,22],[23,24]],
-  [[8,22],[8,10],[12,9],[13,21],[13,11],[17,9],[19,12],[19,21],[23,16],[25,19],[21,24]],
-  [[7,18],[13,18],[13,14],[16,11],[19,14],[19,18],[25,18],[25,23],[7,23]],
-  [[8,21],[8,11],[12,9],[13,21],[13,11],[17,9],[18,12],[18,19],[24,24],[26,21]],
-  [[8,23],[23,8],[16,8],[23,8],[23,15],[23,8],[12,19],[10,14],[17,21]],
-  [[7,12],[11,9],[14,19],[17,10],[21,11],[20,20],[25,22],[22,26],[18,25]],
-  [[7,13],[11,10],[14,13],[18,10],[21,13],[25,10],[25,17],[21,20],[18,17],[14,20],[11,17],[7,20]],
-  [[9,8],[13,12],[13,21],[9,25],[23,8],[19,12],[19,21],[23,25],[25,16],[7,16]],
+// Los sellos vinculan la selección, el bestiario y los ataques de los jefes.
+// Trazos independientes evitan diagonales espurias entre astas y barras.
+const seals = [
+  [[[16,25],[15,16],[13,10],[10,8],[7,9],[6,12],[8,15]],[[16,25],[17,16],[19,10],[22,8],[25,9],[26,12],[24,15]]],
+  [[[8,7],[10,11],[13,13],[19,13],[22,11],[24,7]]],
+  [[[9,8],[14,10],[18,10],[23,8]],[[9,24],[14,22],[18,22],[23,24]],[[13,10],[13,22]],[[19,10],[19,22]]],
+  [[[24,10],[20,8],[15,8],[10,10],[8,13]],[[8,22],[12,24],[17,24],[22,22],[24,19]]],
+  [[[10,17],[13,15],[12,11],[13,8],[16,7],[19,8],[21,11],[20,15],[17,20],[17,23],[19,25],[23,24]]],
+  [[[7,21],[7,10],[9,9],[11,11],[11,21],[11,12],[14,9],[16,11],[16,21],[16,12],[19,10],[21,12],[21,20],[23,24]],[[17,24],[22,21],[25,16],[24,13],[21,14]]],
+  [[[7,19],[13,19],[11,16],[11,13],[13,10],[16,9],[19,10],[21,13],[21,16],[19,19],[25,19]],[[7,23],[25,23]]],
+  [[[7,21],[7,10],[9,9],[11,11],[11,21],[11,12],[14,9],[16,11],[16,21],[16,12],[19,10],[21,12],[21,19],[23,22],[26,22]],[[24,19],[27,22],[24,24]]],
+  [[[8,24],[24,8],[17,8]],[[24,8],[24,15]],[[10,15],[17,22]]],
+  [[[6,12],[9,9],[12,12],[14,20],[16,12],[18,9],[20,10],[20,16],[17,23],[14,25]],[[19,19],[22,17],[25,18],[25,21],[23,23],[20,22],[18,20]]],
+  [[[6,15],[11,11],[14,14],[18,10],[21,13],[26,9]],[[6,22],[11,18],[14,21],[18,17],[21,20],[26,16]]],
+  [[[8,7],[12,11],[13,16],[12,21],[8,25]],[[24,7],[20,11],[19,16],[20,21],[24,25]],[[8,16],[24,16]]],
 ];
 atlas('ui/icons_zodiac.png', 12, 1, (p, index) => {
   const color = ELEMENTS[ZODIAC_SIGNS[index].element].color;
-  p.oval(16, 16, 14, 14, 0x27293a, blend(color, ink, 0.40));
-  const points = iconPaths[index];
-  for (let i = 1; i < points.length; i++) p.line(...points[i - 1], ...points[i], color);
+  const enamel = blend(ink, color, 0.13);
+  const gleam = blend(color,pale,0.68);
+  p.oval(16,16,14.8,14.8,ink);
+  p.oval(16,16,13.8,13.8,enamel,blend(color,ink,0.52));
+  for(let i=0;i<12;i++) {
+    const a=i*TAU/12;
+    p.line(16+Math.cos(a)*12,16+Math.sin(a)*12,16+Math.cos(a)*13,16+Math.sin(a)*13,metal,0.5);
+  }
+  for(const points of seals[index]) {
+    for(let i=1;i<points.length;i++) p.line(...points[i-1],...points[i],gleam,1.35);
+  }
+  if(index===1) p.oval(16,18.5,6,6,enamel,gleam);
+  if(index===3) {p.oval(11,14,3,3,enamel,gleam);p.oval(21,18,3,3,enamel,gleam);}
+  if(index===4) p.oval(9.5,18.5,3,3,enamel,gleam);
 });
 for (const [name, fill, border] of [
   ['panel', 0x252637, 0x65687b], ['button', 0x333444, 0x85829c],
 ]) {
   atlas(`ui/${name}_nineslice.png`, 1, 1, (p) => {
-    p.rect(1, 1, 30, 30, ink);
-    p.rect(3, 3, 26, 26, border);
-    p.rect(4, 4, 24, 24, fill);
-    p.line(6, 5, 25, 5, blend(border, fill, 0.35));
-    for (const [x, y] of [[3, 3], [28, 3], [3, 28], [28, 28]]) p.dot(x, y, 0xd0af8d);
+    p.rect(0,0,32,32,ink);
+    p.rect(0.5,0.5,31,31,border);
+    p.rect(1.5,1.5,29,29,fill);
+    p.line(2,1,29,1,blend(border,pale,0.30),0.5);
+    p.line(2,30,29,30,blend(fill,ink,0.55),0.5);
+    for (const [x,y] of [[1,1],[30,1],[1,30],[30,30]]) p.dot(x,y,0xf0c894);
   });
 }

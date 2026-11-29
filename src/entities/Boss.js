@@ -1,4 +1,4 @@
-import { BOSSES } from '../data/enemiesData.js';
+import { ATTACK_DESCRIPTIONS, BOSSES } from '../data/enemiesData.js';
 import { ZODIAC_SIGNS } from '../data/zodiacData.js';
 import { ROOM_CENTER, ROOM_LEFT, ROOM_RIGHT, ROOM_TOP, ROOM_BOTTOM } from '../systems/MapGenerator.js';
 import { Enemy } from './Enemy.js';
@@ -28,8 +28,10 @@ export class Boss extends Enemy {
     this.phase = 1;
     this.attackIndex = 0;
     this.attackTimer = 650;
-    this.artFrame = ZODIAC_SIGNS.findIndex((sign) => sign.id === signId) * 8;
-    this.sprite.setTexture('bosses', this.artFrame).setScale(1.19);
+    this.signFrame = ZODIAC_SIGNS.findIndex((sign) => sign.id === signId);
+    this.artFrame = this.signFrame * 20;
+    this.sigil = scene.add.image(x, y - 21, 'zodiac', this.signFrame).setDisplaySize(15, 15).setDepth(15);
+    this.sprite.setTexture('bosses', this.artFrame).setScale(0.595);
     this.shadow.setDisplaySize(26, 9);
   }
 
@@ -65,25 +67,44 @@ export class Boss extends Enemy {
       this.perform(this.patterns[order[this.attackIndex++ % order.length]], angle);
     }
     this.animate(delta);
+    this.sigil.setPosition(this.x, this.y - 23);
     this.drawHealth();
+  }
+
+  destroy() {
+    this.sigil?.destroy();
+    super.destroy();
   }
 
   later(delay, action) {
     this.scene.after(delay, () => { if (this.alive) action(); });
   }
 
+  markAttack(x, y, delay) {
+    const mark = this.scene.add.image(x, y, 'zodiac', this.signFrame).setDisplaySize(13, 13).setDepth(9);
+    this.scene.resetEffects.add(mark);
+    this.scene.after(delay, () => {
+      this.scene.resetEffects.delete(mark);
+      mark.destroy();
+    });
+  }
+
   lane(x, y, angle, length, halfWidth, delay = 490, scale = 1) {
+    const reach = Math.min(28, this.scene.laneLength(x, y, angle, length));
+    this.markAttack(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, delay);
     this.scene.laneWarning(x, y, angle, length, halfWidth, delay, this.color, () => {
       if (this.alive) this.scene.hitLane(x, y, angle, length, halfWidth, this.damage * scale, this.color);
     });
   }
 
   blast(x, y, radius, delay, lifetime = 190) {
+    this.markAttack(x, y, delay);
     this.scene.telegraph(x, y, radius, this.color, delay, () => this.area(x, y, radius, lifetime));
   }
 
   charge(angle, delay = 390) {
     this.preparing = true;
+    this.markAttack(this.x + Math.cos(angle) * 22, this.y + Math.sin(angle) * 22, delay);
     this.scene.laneWarning(this.x, this.y, angle, 158, 10, delay, this.color, () => {
       if (!this.alive) return;
       this.preparing = false;
@@ -104,6 +125,7 @@ export class Boss extends Enemy {
 
   pounce(x, y, radius, delay = 480) {
     this.preparing = true;
+    this.markAttack(x, y, delay);
     this.scene.telegraph(x, y, radius, this.color, delay, () => {
       if (!this.alive) return;
       this.preparing = false;
@@ -124,6 +146,7 @@ export class Boss extends Enemy {
     const cy = ROOM_CENTER.y;
     const fromLeft = ROOM_LEFT + 16;
     const fromTop = ROOM_TOP + 16;
+    this.attackName = ATTACK_DESCRIPTIONS[pattern][0];
     this.playPose(300);
     switch (pattern) {
       case 'charge': this.charge(angle); break;

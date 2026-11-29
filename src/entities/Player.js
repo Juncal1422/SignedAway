@@ -17,8 +17,7 @@ export class Player {
     this.radius = 6;
     this.color = affinityColor(build.element);
     this.attackFrame = 16 + ZODIAC_SIGNS.findIndex((sign) => sign.id === build.basicSignId);
-    this.idleFrame = 32 * ZODIAC_SIGNS.findIndex((sign) => sign.id === build.signId);
-    this.modifiers = {};
+    this.idleFrame = 60 * ZODIAC_SIGNS.findIndex((sign) => sign.id === build.signId);
     this.alive = true;
     this.dashCooldown = 0;
     this.dashRemaining = 0;
@@ -27,7 +26,7 @@ export class Player {
     this.charge = 0;
     this.aimAngle = 0;
     this.trailTimer = 0;
-    this.sprite = scene.add.sprite(x, y, 'player', this.idleFrame).setScale(0.74).setDepth(12);
+    this.sprite = scene.add.sprite(x, y, 'player', this.idleFrame).setScale(0.37).setDepth(12);
     this.shadow = scene.add.ellipse(x, y + 8, 15, 5, 0x090911, 0.72).setDepth(3);
     this.playerTint = build.powers.length ? Phaser.Display.Color.Interpolate.ColorWithColor(
       Phaser.Display.Color.IntegerToColor(0xffffff), Phaser.Display.Color.IntegerToColor(this.color), 100, 48,
@@ -146,7 +145,7 @@ export class Player {
   }
 
   cast() {
-    if (!this.dashRemaining && !(this.actionPose === 'hurt' && this.actionTimer)) this.playAction('attack', 175);
+    if (!this.dashRemaining && !(this.actionPose === 'hurt' && this.actionTimer)) this.playAction(['sweep', 'returning', 'piercing'].includes(this.spell.kind) ? 'slash' : 'attack', 210);
     const spell = this.spell;
     const aim = this.aimAngle;
     this.castCooldown = spell.cooldown;
@@ -154,7 +153,6 @@ export class Player {
       owner: this, x: this.x + Math.cos(aim) * 9, y: this.y + Math.sin(aim) * 9,
       angle: aim, speed: spell.speed, lifetime: spell.speed ? 1000 * spell.range / spell.speed : 240,
       damage: spell.damage, color: this.color, frame: this.attackFrame,
-      modifiers: this.modifiers,
     };
 
     if (spell.kind === 'split') {
@@ -163,12 +161,12 @@ export class Player {
         const offset = spread * (index / (spell.count - 1) - 0.5);
         this.scene.addProjectile({ ...projectile, angle: aim + offset, frame: this.attackFrame });
       }
-    } else if (spell.kind === 'pulse' || spell.kind === 'shield' || spell.kind === 'cone') {
+    } else if (['ripple', 'sweep', 'shield'].includes(spell.kind)) {
       if (spell.kind === 'shield') this.shieldRemaining = spell.duration;
       this.scene.addProjectile({
-        ...projectile, x: this.x, y: this.y, lifetime: spell.duration ?? 230,
+        ...projectile, x: this.x, y: this.y, lifetime: spell.duration ?? 340,
         radius: spell.radius ?? spell.range,
-        kind: { pulse: 'area', shield: 'shield', cone: 'cone' }[spell.kind],
+        kind: spell.kind,
         spreadRadians: Phaser.Math.DegToRad(spell.spreadDegrees ?? 360),
       });
     } else if (spell.kind === 'summon' || spell.kind === 'trap') {

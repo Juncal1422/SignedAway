@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { ALL_ELEMENTS, POWER_BY_ID, primaryElement } from '../data/elementalPowers.js';
 import { ASTROLOGICAL_ASPECTS } from '../data/astrologyTable.js';
 import { ARCHETYPE_DESCRIPTIONS, ATTACK_DESCRIPTIONS, BOSSES, ENEMY_ARCHETYPES, ENEMY_ELEMENTS, HYBRID_BOSS_SIGNS } from '../data/enemiesData.js';
-import { SPELL_MODIFIERS } from '../data/spellModifiers.js';
 import { SPELL_DESCRIPTIONS, ZODIAC_SIGNS, ZODIAC_BY_ID } from '../data/zodiacData.js';
 import { saveSystem } from '../systems/SaveSystem.js';
 import { button, configureCamera, frame, ink, label, wrappedLabel } from './UIScene.js';
@@ -25,9 +24,6 @@ const effectEntries = [
     category: 'HECHIZOS', title: sign.spell.name, description: SPELL_DESCRIPTIONS[sign.spell.kind], sprite: ['zodiac', index],
     detail: `${sign.name} / DAÑO BASE ${sign.spell.damage} / ${sign.spell.cooldown} MS ENTRE ATAQUES`,
   })),
-  ...SPELL_MODIFIERS.map((modifier) => ({
-    category: 'BONOS', title: modifier.name, description: modifier.description, detail: 'MEJORA DE NIVEL DE LA EXPEDICIÓN',
-  })),
   ...ASTROLOGICAL_ASPECTS.map((aspect) => ({
     category: 'ASPECTOS', title: aspect.name, detail: 'ASPECTO ZODIACAL',
     description: aspect.id === 'quincunx' ? 'Ajusta valores heredados. No forma una afinidad nueva.'
@@ -36,7 +32,7 @@ const effectEntries = [
   })),
 ];
 const bossEntries = ZODIAC_SIGNS.map((sign, index) => ({
-  title: BOSSES[sign.id].title, color: ALL_ELEMENTS[sign.element].color, sprite: ['bosses', index * 8],
+  title: BOSSES[sign.id].title, color: ALL_ELEMENTS[sign.element].color, sprite: ['bosses', index * 20],
   detail: `VIDA BASE ${BOSSES[sign.id].health} / DAÑO BASE ${BOSSES[sign.id].damage}`,
   description: BOSSES[sign.id].pattern.map((id) => ATTACK_DESCRIPTIONS[id].join('. ')).join(' '),
 }));
@@ -45,7 +41,7 @@ const enemyEntries = Object.entries(ALL_ELEMENTS).flatMap(([id, element]) => {
   const signs = HYBRID_BOSS_SIGNS[id] ?? ZODIAC_SIGNS.filter((sign) => sign.element === primaryElement(id)).map((sign) => sign.id);
   return Object.entries(ARCHETYPE_DESCRIPTIONS).map(([kind, [name, description]]) => ({
     title: `${name} / ${element.name}`, color: element.color,
-    sprite: ['enemies', (variant.frameRow * 3 + ENEMY_ARCHETYPES[kind].frame) * 8],
+    sprite: ['enemies', (variant.frameRow * 3 + ENEMY_ARCHETYPES[kind].frame) * 20],
     description: kind === 'elemental' ? ATTACK_DESCRIPTIONS[variant.pattern].join('. ') : description,
     detail: kind === 'elemental' ? `JEFES: ${signs.map((sign) => ZODIAC_BY_ID[sign].name).join(' / ')}` : '',
   }));
@@ -75,7 +71,7 @@ export class MenuScene extends Phaser.Scene {
   showTitle() {
     this.clear();
     for (const [index, frameIndex] of [0, 3, 6, 9].entries()) {
-      this.items(this.add.image(174 + 44 * index, 42, 'zodiac', frameIndex).setScale(0.85));
+      this.items(this.add.image(174 + 44 * index, 42, 'zodiac', frameIndex).setScale(0.425));
     }
     this.items(label(this, 240, 74, 'SIGNED AWAY', { size: 30 }));
     const { pendingAncestor, unlockedSigns, lineage } = saveSystem.progress;
@@ -94,7 +90,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   showEffects(category = 'AFINIDADES') {
-    const categories = ['AFINIDADES', 'HECHIZOS', 'BONOS', 'ASPECTOS'];
+    const categories = ['AFINIDADES', 'HECHIZOS', 'ASPECTOS'];
     const tabs = categories.map((title) => ({
       title, active: title === category, open: () => this.showEffects(title),
     }));
@@ -163,7 +159,7 @@ export class MenuScene extends Phaser.Scene {
         }, ...run.bosses.map((boss) => ({
           title: boss.title ?? BOSSES[boss.signId].title,
           color: ALL_ELEMENTS[boss.element].color,
-          sprite: ['bosses', ZODIAC_SIGNS.findIndex((candidate) => candidate.id === boss.signId) * 8],
+          sprite: ['bosses', ZODIAC_SIGNS.findIndex((candidate) => candidate.id === boss.signId) * 20],
           description: `${suffix} / ${ALL_ELEMENTS[boss.element].name} / ${boss.defeated ? 'VENCIDO' : 'ENFRENTADO'}`,
           detail: `PODERES: ${(boss.powers ?? []).map((power) => ATTACK_DESCRIPTIONS[power]?.[0] ?? power).join(' / ')}`,
         }))];
